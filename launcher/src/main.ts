@@ -1722,7 +1722,34 @@ function renderUpscalingCallout(): string {
   }
 
   const needsInstall = stack.checked && (!stack.streamlineReady || !stack.mfgReady)
-  return `
+  // Sherex 2.3.28: XeSS frame generation 2x-6x on NVIDIA too (the AMD cards' XeMFG via OptiScaler).
+  const xemfgNv = config.launch.xemfgNvidia
+  const xemfgNvFrames = Math.min(6, Math.max(2, Math.round(config.launch.xemfgFrames || 3)))
+  const xemfgNvSeg = xemfgNv
+    ? renderSegmentedHtml(
+        'option',
+        'xemfgFrames',
+        String(xemfgNvFrames),
+        [2, 3, 4, 5, 6].map(n => ({ value: String(n), label: `${n}×` })),
+      )
+    : ''
+  const xemfgNvCallout = `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">
+          <strong>XeSS de 2x a 6x na NVIDIA (XeMFG via OptiScaler, experimental):</strong> o mesmo caminho das placas AMD: o OptiScaler v10 carrega o MFG-Unlocker 1.7.3 (MIT) e o XeSS FG da Intel gera de <strong>2× a 6×</strong>. Ligado, a geração de quadros do DLSS fica de fora (o DLSS como upscaler continua). Sem menu dentro do jogo, <strong>Backspace</strong> livre. Se travar, piscar ou cair, desligue aqui.
+        </p>
+      </div>
+      <div class="callout-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        ${xemfgNvSeg}
+        <label class="switch" title="XeSS de 2x a 6x (XeMFG)">
+          <input type="checkbox" data-option="xemfgNvidia"${xemfgNv ? ' checked' : ''}>
+          <span class="switch-track"></span>
+        </label>
+      </div>
+    </div>`
+  return xemfgNvCallout + `
     <div class="callout" role="note">
       <div class="callout-body">
         <span class="callout-icon">${icons.spark}</span>

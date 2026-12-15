@@ -454,17 +454,62 @@ pub fn check(base: &Path, test: bool) -> Result<UpdateInfo> {
     Ok(info)
 }
 
-/// Sherex AMD: the main edition's release for this PC (`sherex-compat.json`), else its latest.
+/// Sherex AMD: the main edition's release for this PC (`sherex-compat.json`), else the newest one
+/// made for this PC's card ([`for_this_gpu`]), else its latest.
 fn stable(base: &Path, pc: &crate::compat::Pc) -> Result<UpdateInfo> {
     let rule = crate::compat::load(base).and_then(|manifest| manifest.rule_for(pc).cloned());
+    if rule.is_none() {
+        if let Ok(list) = list_releases() {
+            if let Some(release) = newest_for_gpu(list, &pc.vendor) {
+                return Ok(from_entry(&release));
+            }
+        }
+    }
     recommend(check_latest(), rule)
+}
+
+/// Sherex 2.3.29: the marker in a release's notes that it is for one maker's cards only:
+/// `<!-- sherex-gpu: nvidia -->` (only NVIDIA cards update to it) or `<!-- sherex-gpu: amd -->`
+/// (only the others: AMD, Intel, unknown). Without it a release is for every card. So an update made
+/// for one core (vodka.exe or vodka-nvidia.exe) reaches only the PCs that run it.
+const GPU_MARKER: &str = "sherex-gpu:";
+
+/// Sherex 2.3.29: the cards a release is for, from its notes (`None`: every card).
+fn release_gpu(notes: &str) -> Option<&'static str> {
+    let lower = notes.to_ascii_lowercase();
+    let at = lower.find(GPU_MARKER)? + GPU_MARKER.len();
+    let word: String = lower[at..].trim_start().chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+    match word.as_str() {
+        "nvidia" => Some("nvidia"),
+        "amd" => Some("amd"),
+        _ => None,
+    }
+}
+
+/// Sherex 2.3.29: whether a release with `notes` is for a PC whose card is of `vendor`
+/// (`crate::compat::Pc::vendor`): NVIDIA cards take the NVIDIA ones, every other card the AMD ones.
+fn for_this_gpu(notes: &str, vendor: &str) -> bool {
+    let nvidia = vendor.eq_ignore_ascii_case("nvidia");
+    match release_gpu(notes) {
+        None => true,
+        Some("nvidia") => nvidia,
+        Some(_) => !nvidia,
+    }
+}
+
+/// Sherex 2.3.29: the newest stable release of this edition made for this PC's card.
+fn newest_for_gpu(list: Vec<ReleaseEntry>, vendor: &str) -> Option<ReleaseEntry> {
+    list.into_iter()
+        .filter(|r| r.edition.eq_ignore_ascii_case(EDITION) && !r.prerelease && for_this_gpu(&r.notes, vendor))
+        .max_by(|a, b| parse_semver(&a.version).cmp(&parse_semver(&b.version)))
 }
 
 /// Sherex AMD: the newest release of this edition (test ones with `test`), from the list.
 fn newest(test: bool) -> Result<Option<UpdateInfo>> {
+    let vendor = crate::compat::Pc::detect().vendor;
     let newest = list_releases()?
         .into_iter()
-        .filter(|r| r.edition.eq_ignore_ascii_case(EDITION) && (test || !r.prerelease))
+        .filter(|r| r.edition.eq_ignore_ascii_case(EDITION) && (test || !r.prerelease) && for_this_gpu(&r.notes, &vendor))
         .max_by(|a, b| {
             parse_semver(&a.version).cmp(&parse_semver(&b.version)).then(b.prerelease.cmp(&a.prerelease))
         });
@@ -1306,6 +1351,33 @@ pub fn install_and_restart(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_release_for_one_maker_reaches_only_its_cards() {
+        let entry = |version: &str, notes: &str| ReleaseEntry {
+            tag: version.into(),
+            version: version.into(),
+            edition: EDITION.into(),
+            prerelease: false,
+            name: String::new(),
+            published: String::new(),
+            notes: notes.into(),
+            url: String::new(),
+            asset_url: String::new(),
+            asset_name: String::new(),
+            asset_size: 0,
+            checksums_url: None,
+            installed: false,
+        };
+        assert_eq!(release_gpu("notas\n<!-- sherex-gpu: nvidia -->"), Some("nvidia"));
+        assert_eq!(release_gpu("<!-- Sherex-GPU:AMD -->"), Some("amd"));
+        assert_eq!(release_gpu("sem marca"), None);
+        let list = || vec![entry("2.3.29", ""), entry("2.3.30", "<!-- sherex-gpu: nvidia -->"), entry("2.3.31", "<!-- sherex-gpu: amd -->")];
+        assert_eq!(newest_for_gpu(list(), "nvidia").unwrap().version, "2.3.30");
+        assert_eq!(newest_for_gpu(list(), "amd").unwrap().version, "2.3.31");
+        assert_eq!(newest_for_gpu(list(), "intel").unwrap().version, "2.3.31");
+        assert_eq!(newest_for_gpu(vec![entry("2.3.29", ""), entry("2.3.31", "<!-- sherex-gpu: amd -->")], "nvidia").unwrap().version, "2.3.29");
+    }
+
     use super::*;
     use zip::write::SimpleFileOptions;
 

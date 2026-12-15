@@ -69,6 +69,9 @@ pub struct LaunchOptions {
     /// `RTXMFG-Universal.json` by the launcher so the player configures XeMFG here without ever
     /// needing the in-game overlay menu or Backspace hotkey.
     pub xemfg_frames: u32,
+    /// Sherex 2.3.28: XeSS frame generation 2x-6x on an NVIDIA card too (the AMD cards' XeMFG path:
+    /// OptiScaler v10 hosting the MFG Unlocker), in place of DLSS frame generation. Off by default.
+    pub xemfg_nvidia: bool,
     /// Sherex AMD: mouse and keyboard play the game (`LARP_MNK`). Off leaves the player's slot to
     /// the controller (an XInput pad was only read in the F10 menu with it on).
     pub keyboard_mouse: bool,
@@ -199,6 +202,7 @@ impl Default for LaunchOptions {
             use_mfg_unlocker: false,
             mfg_unlocker: PathBuf::new(),
             xemfg_frames: 3,
+            xemfg_nvidia: false,
             keyboard_mouse: false,
             true_keys: false,
             async_compute: false,

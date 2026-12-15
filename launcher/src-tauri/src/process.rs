@@ -746,7 +746,11 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     // `OptiScaler\plugins\MFGUnlocker.asi`), while vodka.exe's own native XeFG drives the unlocked
     // swap chain with exact HUD-less color, depth, motion vectors, and camera. Configured straight
     // from the launcher with no in-game menu and `ToggleKey=252` (`VK_NONAME`) so Backspace stays free.
-    let xemfg = kind == Kind::Play && launch.use_mfg_unlocker && streamline_dir.is_none();
+    // Sherex 2.3.28: on an NVIDIA card (Streamline there) the same path when the player picks XeSS
+    // 2x-6x (`xemfg_nvidia`): DLSS frame generation is left out (no Streamline) so the two
+    // generators never take the swap chain at once; DLSS as upscaler stays.
+    let xemfg_nvidia = kind == Kind::Play && launch.xemfg_nvidia && streamline_dir.is_some();
+    let xemfg = kind == Kind::Play && (launch.use_mfg_unlocker && streamline_dir.is_none() || xemfg_nvidia);
     let mfg_dll = root.join("mfg").join("MFGUnlocker.dll");
     let optiscaler_dir = root.join("optiscaler");
     let optiscaler_asi = optiscaler_dir.join("OptiScaler.asi");
@@ -779,6 +783,9 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
         }
         child.env("LARP_OPTISCALER", &optiscaler_asi);
         child.env("LARP_XESS_FG", frames.to_string());
+        if xemfg_nvidia {
+            child.env_remove("LARP_STREAMLINE_DIR");
+        }
     } else if xemfg && mfg_dll.is_file() {
         child.env("LARP_FRAME_GENERATION", "off");
         child.env("LARP_MFG_UNLOCKER", &mfg_dll);

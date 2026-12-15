@@ -45,6 +45,7 @@ export interface LaunchOptions {
   useMfgUnlocker: boolean
   mfgUnlocker: string
   xemfgFrames: number
+  xemfgNvidia: boolean
   keyboardMouse: boolean
   trueKeys: boolean
   asyncCompute: boolean
