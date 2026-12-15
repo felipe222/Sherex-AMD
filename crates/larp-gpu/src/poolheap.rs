@@ -613,6 +613,7 @@ fn lay_out(members: &BTreeMap<usize, Member>, range: (usize, usize), placement: 
     // native layouts when only partially overlapping — keep them disjoint on both
     // the tiled (#5693) and placed packers.
     let limit_overlap = !tiled && alias_overlap_limit();
+    let keep_written_apart = !tiled && written_apart_enabled(limit_overlap);
     let common_bytes = |a: &One, b: &One| -> u64 {
         let mut total = 0u64;
         for &(pa, a0, a1) in &a.spans {
@@ -637,10 +638,11 @@ fn lay_out(members: &BTreeMap<usize, Member>, range: (usize, usize), placement: 
             } else {
                 let shoreline = is_shoreline_float_pair(&a.desc, &b.desc)
                     && incompatible_float_alias((&a.desc, a.bytes), (&b.desc, b.bytes), common_bytes(a, b));
-                // Sherex AMD 2.1.28: two written textures of different formats only partly shared
-                // ([`written_apart`]): on an AMD card the placed heaps are what runs, and with the
-                // overlap limit off (8 GB cards) nothing else kept them apart.
-                let written = !shoreline && written_apart(&a.desc, &b.desc) && {
+                // Sherex AMD 2.3.28: keep different-format written textures apart only when
+                // `written_apart_enabled` allows it (off by default when `LARP_ALIAS_OVERLAP_LIMIT=0`
+                // on 8 GB VRAM-saver runs, since keeping them apart costs +617 MB in AliasPool:
+                // 515 MB -> 1132 MB, starving texture streaming at high speed).
+                let written = keep_written_apart && !shoreline && written_apart(&a.desc, &b.desc) && {
                     let common = common_bytes(a, b);
                     common < a.bytes || common < b.bytes
                 };
@@ -1128,27 +1130,40 @@ fn incompatible_float_alias(
     is_shoreline_float_pair(a, b)
 }
 
+/// Sherex AMD 2.3.28: whether [`written_apart`] runs in `lay_out`.
+/// Respects explicit `LARP_ALIAS_WRITTEN_APART=1/0`; when unset, follows `limit_overlap` so
+/// 8 GB VRAM-saver runs (`LARP_ALIAS_OVERLAP_LIMIT=0`) keep the compact ~515 MB `AliasPool`
+/// instead of losing +617 MB to `1132 MB`.
+fn written_apart_for(limit_overlap: bool, setting: Option<&str>) -> bool {
+    match setting.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
+        Some("1" | "on" | "true") => true,
+        Some("0" | "off" | "false") => false,
+        _ => limit_overlap,
+    }
+}
+
+fn written_apart_enabled(limit_overlap: bool) -> bool {
+    static SETTING: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    let setting = SETTING.get_or_init(|| std::env::var("LARP_ALIAS_WRITTEN_APART").ok());
+    let on = written_apart_for(limit_overlap, setting.as_deref());
+    tracing::info!(
+        on,
+        limit_overlap,
+        "alias pool: written textures apart (LARP_ALIAS_WRITTEN_APART; defaults to LARP_ALIAS_OVERLAP_LIMIT)"
+    );
+    on
+}
+
 /// Sherex AMD 2.1.28: whether `a` and `b` are textures of different formats that the title writes
-/// (render targets, unordered access or depth), which the packer keeps apart when the console has
-/// them share only part of their memory (`LARP_ALIAS_WRITTEN_APART=0`: shared as the console does).
-///
-/// Each host format has its own opaque layout, so the bytes one writes are another's garbage where
-/// the two overlap. The players' prints of 14/12 (RX 6600, the overlap limit off): green and red
-/// blocks on a car's rear window and lamps, black squares around the character and the plants at
-/// night. From Moon's 2.0.29 rule, which only held with the overlap limit on (+~800 MB on an 8 GB
-/// card); here it holds on the placed heaps an AMD card runs, and takes depth targets in too (the
-/// shadows' blocks).
+/// (render targets, unordered access or depth), which the packer keeps apart when enabled
+/// ([`written_apart_enabled`]).
 fn written_apart(a: &D3D12_RESOURCE_DESC, b: &D3D12_RESOURCE_DESC) -> bool {
     use windows::Win32::Graphics::Direct3D12::{
         D3D12_RESOURCE_DIMENSION_TEXTURE1D, D3D12_RESOURCE_DIMENSION_TEXTURE2D, D3D12_RESOURCE_DIMENSION_TEXTURE3D,
         D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET,
         D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
     };
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    let on = *ON.get_or_init(|| {
-        !std::env::var("LARP_ALIAS_WRITTEN_APART").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false"))
-    });
-    if !on || a.Format == b.Format {
+    if a.Format == b.Format {
         return false;
     }
     let texture = |d: &D3D12_RESOURCE_DESC| {
@@ -1302,6 +1317,11 @@ mod overlap_tests {
         assert!(!crate::poolheap::written_apart(&target, &target));
         assert!(!crate::poolheap::written_apart(&target, &read_only));
         assert!(!crate::poolheap::written_apart(&target, &buffer));
+        // Follows LARP_ALIAS_OVERLAP_LIMIT by default so 8 GB VRAM-saver runs stay compact (~515 MB).
+        assert!(!crate::poolheap::written_apart_for(false, None));
+        assert!(crate::poolheap::written_apart_for(true, None));
+        assert!(crate::poolheap::written_apart_for(false, Some("1")));
+        assert!(!crate::poolheap::written_apart_for(true, Some("0")));
     }
 
     #[test]

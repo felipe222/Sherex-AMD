@@ -1297,8 +1297,21 @@ function currentPreset(): PresetTier | null {
 
 function applyPreset(tier: PresetTier): void {
   const list = graphicsPresets?.presets.find(([p]) => p === tier)?.[1]
-  if (!list) return
+  if (!list || !graphicsPresets) return
   const rtOff = Boolean(config?.launch?.rtOff)
+  const targetMap = new Map(list)
+  const allPresetKeys = new Set<string>()
+  for (const [, entries] of graphicsPresets.presets) {
+    for (const [k] of entries) allPresetKeys.add(k)
+  }
+  // Clear keys belonging to other presets (e.g. RT/LOD/FG leftovers when switching Ultra -> Medium or Medium -> Low)
+  for (const k of allPresetKeys) {
+    if (rtOff && RT_KEYS.has(k)) continue
+    if (!targetMap.has(k)) {
+      values[k] = 'default'
+      pendingSettingWrites[k] = 'default'
+    }
+  }
   for (const [k, v] of list) {
     if (rtOff && RT_KEYS.has(k)) continue
     values[k] = v
@@ -1329,8 +1342,8 @@ function renderPresetInner(): string {
     <div class="preset-grid">${buttons}</div>
     <p class="preset-state">${esc(state)} · ${esc(
       t(
-        'A preset writes its F10 options; you can still change any of them. The recommended one is used for options you never set.',
-        'O preset grava as opções dele no F10; dá para mudar qualquer uma depois. O recomendado vale para as opções que você nunca escolheu.',
+        'A preset writes its F10 options; anything you change afterwards in the launcher or F10 stays saved and is never overwritten.',
+        'O preset grava as opções dele no F10; tudo que você mudar depois no launcher ou no F10 fica salvo e nunca mais é sobrescrito.',
       ),
     )}</p>`
 }

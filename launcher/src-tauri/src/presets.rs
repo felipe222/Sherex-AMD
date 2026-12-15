@@ -182,6 +182,7 @@ const BAIXO: &[(&str, &str)] = &[
     ("bvh_quality", "low"),
     ("depth_of_field", "off"),
     ("reflex", "off"),
+    ("frame_generation", "off"),
 ];
 
 /// Sherex AMD 1.17: what a card is beside its memory.
@@ -234,6 +235,7 @@ const MINIMO: &[(&str, &str)] = &[
     ("bvh_quality", "low"),
     ("depth_of_field", "off"),
     ("reflex", "off"),
+    ("frame_generation", "off"),
 ];
 
 /// The preset for a card with `vram` bytes of its own memory (0: unknown) named `gpu`.

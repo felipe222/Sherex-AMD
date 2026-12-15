@@ -1049,6 +1049,10 @@ const RT_OFF_SETTINGS: &[(&str, &str)] = &[
 
 /// The player's ray-tracing values while "Desativar ray tracing" is on (in the data folder).
 const RT_BACKUP: &str = "sherex-rt-backup.json";
+/// Marker written in `data_dir` once the initial recommended preset has been seeded into
+/// `settings.ini`, so subsequent launches never overwrite options the player later cleared
+/// to `default` or disabled in F10 / the launcher.
+const PRESET_APPLIED_MARK: &str = "sherex-preset-applied.txt";
 
 /// What a ray-tracing key the player never set goes back to when ray tracing is turned on again.
 fn rt_back_value(key: &str) -> &'static str {
@@ -1058,21 +1062,26 @@ fn rt_back_value(key: &str) -> &'static str {
     }
 }
 
-/// Sherex AMD: before the game starts, the recommended preset (`crate::presets`) for unset options and
-/// [`RT_OFF_SETTINGS`] with ray tracing off, in the title's settings.ini.
+/// Sherex AMD: seeds the recommended preset (`crate::presets`) into `settings.ini` ONCE on a
+/// fresh profile (tracked by [`PRESET_APPLIED_MARK`], never overwriting keys the player already
+/// set, and never re-applying on later launches so F10/launcher edits — including resetting an
+/// option to `default` — always persist), plus [`RT_OFF_SETTINGS`] backup/restore when `rt_off`
+/// is explicitly toggled.
 fn apply_sherex_settings(data_dir: &Path, launch: &config::LaunchOptions) {
     let saved = crate::settings::load(data_dir).unwrap_or_default();
     let mut changes = crate::settings::Values::new();
-    // The preset for this PC's card (`crate::presets`) fills the options the player has not set
-    // (an unset one is the title's own, much heavier default).
-    let hw = crate::hardware::detect();
-    let tier = crate::presets::recommended(hw.vram(), hw.gpu.as_deref().unwrap_or(""));
-    {
+    let mark = data_dir.join(PRESET_APPLIED_MARK);
+    if !mark.is_file() {
+        // Seed the recommended preset once for options the player has not set yet.
+        let hw = crate::hardware::detect();
+        let tier = crate::presets::recommended(hw.vram(), hw.gpu.as_deref().unwrap_or(""));
         for (key, value) in tier.settings() {
             if !saved.contains_key(*key) {
                 changes.insert((*key).into(), (*value).into());
             }
         }
+        let _ = fs::create_dir_all(data_dir);
+        let _ = fs::write(&mark, format!("{tier:?}\r\n"));
     }
     // Ray tracing off is only an option: the player's own ray-tracing values are kept aside
     // when it is turned on and put back when it is turned off again.
@@ -1505,6 +1514,11 @@ impl Runner {
         ensure!(active.kind.is_none(), "An operation is already running");
         config.validate()?;
         let root = runtime_dir(&config.paths.larp_exe)?;
+        // Save any pending F10/launcher settings BEFORE `prepare_command` reads `settings.ini`
+        // (for LARP_XESS_FG, Series S native-mode guard, etc.) so changes apply on this launch.
+        if kind == Kind::Play && !changes.is_empty() {
+            settings::save(&config.paths.data_dir, &changes)?;
+        }
         let mut first = prepare_command(&config, &root, kind)?;
         // Sherex AMD 2.0.29: TrueKeys in the game folder while its option is on, out while off. On,
         // the engine's own keyboard and mouse, its raw-input thread (TrueKeys reads the raw mouse at
@@ -1523,9 +1537,6 @@ impl Runner {
         // Sherex AMD: the settings menu over the game (F10) speaks the launcher's language.
         if let Some(lang) = lang.and_then(menu_lang) {
             first.env("LARP_MENU_LANG", lang);
-        }
-        if kind == Kind::Play {
-            settings::save(&config.paths.data_dir, &changes)?;
         }
         let logs = base.join("logs");
         fs::create_dir_all(&logs)?;
@@ -2436,6 +2447,35 @@ mod tests {
         assert_eq!(menu_lang("en"), Some("en"));
         assert_eq!(menu_lang("de"), None);
         assert!(is_managed_larp_env("LARP_MENU_LANG"));
+    }
+
+    #[test]
+    fn recommended_preset_is_seeded_once_and_never_overwrites_later_f10_edits() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path();
+        let launch = config::LaunchOptions::default();
+
+        // First launch: seeds the recommended preset and writes the marker.
+        apply_sherex_settings(data, &launch);
+        assert!(data.join(PRESET_APPLIED_MARK).is_file());
+        let first = crate::settings::load(data).unwrap();
+        assert!(first.contains_key("upscaler"), "first launch should seed preset keys");
+
+        // Player later turns off / resets options to `default` (removing them from settings.ini)
+        // and customizes another option.
+        let edits = crate::settings::Values::from([
+            ("depth_of_field".into(), DEFAULT.into()),
+            ("frame_generation".into(), "off".into()),
+            ("upscaler_mode".into(), "performance".into()),
+        ]);
+        crate::settings::save(data, &edits).unwrap();
+
+        // Second launch: MUST preserve every player choice, including options reset to `default`.
+        apply_sherex_settings(data, &launch);
+        let after = crate::settings::load(data).unwrap();
+        assert!(!after.contains_key("depth_of_field"), "option reset to default must stay default");
+        assert_eq!(after.get("frame_generation").map(String::as_str), Some("off"));
+        assert_eq!(after.get("upscaler_mode").map(String::as_str), Some("performance"));
     }
 
     #[test]
