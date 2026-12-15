@@ -274,14 +274,14 @@ pub fn ask_generator(which: Option<u32>) {
     );
 }
 
-/// Multiplier (`2..=4`) requested via `settings.ini` when `frame_generator = xess`
-/// (`3`) and `frame_generation` is non-zero (`1..=3` generated frames), else `0`.
+/// Multiplier (`2..=6`) requested via `settings.ini` when `frame_generator = xess`
+/// (`3`) and `frame_generation` is non-zero (`1..=5` generated frames), else `0`.
 pub(crate) fn asked_xess_multiplier() -> u32 {
     if ASKED_GENERATOR.load(Relaxed) != 3 {
         return 0;
     }
     let generated = ASKED.load(Relaxed);
-    if (1..=3).contains(&generated) { generated + 1 } else { 0 }
+    if (1..=5).contains(&generated) { generated + 1 } else { 0 }
 }
 
 /// For the settings menu: how frame generation stands against what was

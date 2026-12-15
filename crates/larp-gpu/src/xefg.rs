@@ -141,18 +141,23 @@ struct Api {
 static API: OnceLock<Result<Api, String>> = OnceLock::new();
 static VERSION: OnceLock<String> = OnceLock::new();
 
+/// Parses a requested XeSS FG multiplier (`2..=6`, optional trailing `x`/`X`); anything else is `0`.
+fn parse_asked(value: &str) -> u32 {
+    value
+        .trim()
+        .trim_end_matches(['x', 'X'])
+        .parse()
+        .ok()
+        .filter(|n| (2..=6).contains(n))
+        .unwrap_or(0)
+}
+
 /// The multiplier asked for (`LARP_XESS_FG` or `settings.ini` `frame_generator = xess`:
-/// 2 to 4; anything else: off).
+/// 2 to 6; anything else: off).
 fn asked() -> u32 {
     static ASKED: OnceLock<u32> = OnceLock::new();
     *ASKED.get_or_init(|| match std::env::var("LARP_XESS_FG") {
-        Ok(v) if !v.trim().is_empty() => v
-            .trim()
-            .trim_end_matches(['x', 'X'])
-            .parse()
-            .ok()
-            .filter(|n| (2..=4).contains(n))
-            .unwrap_or(0),
+        Ok(v) if !v.trim().is_empty() => parse_asked(&v),
         _ => crate::dlssfg::asked_xess_multiplier(),
     })
 }
@@ -395,7 +400,17 @@ pub(crate) fn swap_chain(
     // SAFETY: a made XeLL context. Latency reduction on (`bLowLatencyMode`, bit 0): Intel's swap chain generates
     // nothing while it is off ("Frame generation will be disabled if XeLL is not initialized and enabled",
     // xess_fg_developer_guide); each frame id is first given to `xellSleep` ([`sleep`]).
-    unsafe { (api.xell_sleep_mode)(xell, &SleepParams { minimum_interval_us: 0, bits: 1 }) };
+    // Sherex AMD 2.0.30: latency reduction stays on (bit 0) because Intel's swap chain generates nothing
+    // without it, while XeLL's own wait in presents (bit 1) stays off unless `LARP_XELL_LOW_LATENCY=1`.
+    let low_latency = std::env::var("LARP_XELL_LOW_LATENCY")
+        .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true"));
+    let bits = if low_latency { 0b11 } else { 0b01 };
+    tracing::info!(
+        low_latency,
+        "XeSS frame generation: XeLL's wait in presents {} (LARP_XELL_LOW_LATENCY=1 turns it on)",
+        if low_latency { "on" } else { "off" }
+    );
+    unsafe { (api.xell_sleep_mode)(xell, &SleepParams { minimum_interval_us: 0, bits }) };
     let mut fg = null_mut();
     // SAFETY: as above.
     if unsafe { (api.create)(device.as_raw(), &mut fg) } != SUCCESS || fg.is_null() {
@@ -441,7 +456,7 @@ pub(crate) fn swap_chain(
         tracing::warn!(
             asked = asked(),
             most,
-            "XeSS frame generation: requested {}x, but Intel libxess_fg caps non-Intel GPUs at {}x (3x/4x require Intel Arc); running at {}x",
+            "XeSS frame generation: requested {}x, but libxess_fg reported max {}x on this GPU; running at {}x",
             asked(),
             most,
             actual,
@@ -643,5 +658,22 @@ pub(crate) fn after_present() {
             tracing::info!(shown = status.frames_presented, "XeSS frame generation: generating");
         }
         SHOWN_EACH.store(status.frames_presented, Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_asked;
+
+    #[test]
+    fn parse_asked_accepts_2x_through_6x() {
+        assert_eq!(parse_asked("2"), 2);
+        assert_eq!(parse_asked("3x"), 3);
+        assert_eq!(parse_asked("4X"), 4);
+        assert_eq!(parse_asked(" 5x "), 5);
+        assert_eq!(parse_asked("6"), 6);
+        assert_eq!(parse_asked("1"), 0);
+        assert_eq!(parse_asked("7"), 0);
+        assert_eq!(parse_asked("off"), 0);
     }
 }

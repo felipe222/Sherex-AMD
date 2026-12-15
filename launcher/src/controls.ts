@@ -257,6 +257,12 @@ export const launchFields: LaunchFieldMeta[] = [
     control: 'toggle',
   },
   {
+    key: 'trueKeys',
+    label: 'Teclado nativo (TrueKeys)',
+    description: 'Controles de teclado e mouse de verdade (TrueKeys 0.4.4, de FiveNine, GPL-3.0): cada tecla faz a ação do próprio jogo para o que você está fazendo (a pé, carro, avião, barco, menus, mapa, roda de armas, celular), o mouse mexe a câmera do jogo sem atraso e os botões na tela viram teclas. Ligado, o teclado e mouse do motor fica desligado. As teclas ficam em truekeys.ini na pasta do jogo (o arquivo se explica; mudanças valem em até 1 s com o jogo aberto). Só para a versão do jogo que ele suporta; desligar devolve o arquivo original do jogo.',
+    control: 'toggle',
+  },
+  {
     key: 'exclusiveFullscreen',
     label: 'Tela cheia exclusiva (AMD Super Resolution)',
     description: 'A tela passa para a resolução do jogo, como o Radeon Super Resolution (RSR) do Adrenalin precisa: ligue o RSR no Adrenalin e escolha no jogo uma resolução menor que a do monitor, e o driver amplia a imagem. Em tela sem bordas o RSR não aparece. Alt+Enter sai e volta. Em teste: se a tela ficar preta, desligue.',
@@ -524,7 +530,7 @@ export const graphicsTabFields: string[] = [
 ]
 
 /** DualSense options shown on the Controls page (Sherex AMD: with the controller/keyboard switch first). */
-export const dualsenseFields: string[] = ['keyboardMouse', 'prompts', 'psPad', 'dsTriggers', 'dsTriggerStrength', 'dsLightbar', 'dsHaptics']
+export const dualsenseFields: string[] = ['keyboardMouse', 'trueKeys', 'prompts', 'psPad', 'dsTriggers', 'dsTriggerStrength', 'dsLightbar', 'dsHaptics']
 
 /** Post-processing & screen effect toggles shown under Graphics.
  *  Sherex AMD: the others (depth of field, vignettes, dark edges, heat haze) depend on VODKA's own

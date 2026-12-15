@@ -142,6 +142,8 @@ impl LookMotion {
 }
 
 static BASE: AtomicUsize = AtomicUsize::new(0);
+/// True when full 1:1 mouse aiming is installed (false in read-only scene-observer mode).
+static AIMING: AtomicBool = AtomicBool::new(false);
 static AFTER: AtomicUsize = AtomicUsize::new(0);
 static SENS_BITS: AtomicU32 = AtomicU32::new(0);
 static INVERT_Y: AtomicBool = AtomicBool::new(false);
@@ -186,24 +188,66 @@ fn ptr_ok(at: u64) -> bool {
 
 /// The look hook is in: the mouse aims 1:1.
 pub fn installed() -> bool {
-    BASE.load(Ordering::Acquire) != 0
+    AIMING.load(Ordering::Acquire)
 }
 
 /// Installs the look hook if mouse and keyboard is on (`bindings.ini`), its
-/// `NativeAim` not off and the image (`blake3_hex`) is [`BUILD`]. Call
-/// before the title runs.
+/// `NativeAim` not off and the image (`blake3_hex`) is [`BUILD`].
+///
+/// Sherex AMD: when mouse aiming is off (`LARP_MNK=0`, e.g. TrueKeys or controller, or
+/// `NativeAim = 0`), still installs a read-only observer on `LOOK_PULL` for [`BUILD`] so
+/// `framewarp::look_lock_by_title()` (VRAM limiter in `pager.rs`) and `settings::governor_scene()`
+/// keep detecting gameplay vs. cutscenes without touching raw input, menus, or camera deltas.
+/// Call before the title runs.
 pub fn install_for(blake3_hex: &str, base: usize) {
-    let Some(aim) = crate::modules::gameinput::aim_settings() else { return };
-    if !aim.native {
-        tracing::info!("mouse aiming: through the right stick (NativeAim = 0)");
+    if blake3_hex != BUILD {
+        if crate::modules::gameinput::aim_settings().is_some_and(|a| a.native) {
+            tracing::info!("mouse aiming: through the right stick (no look hook for this build)");
+        }
         return;
     }
-    if blake3_hex != BUILD {
-        tracing::info!("mouse aiming: through the right stick (no look hook for this build)");
-        return;
+    if let Some(aim) = crate::modules::gameinput::aim_settings() {
+        if aim.native {
+            // SAFETY: the image of [`BUILD`] at `base`, before the title runs.
+            unsafe { install(base, aim.sensitivity, aim.invert_y, aim.menus) };
+            return;
+        }
+        tracing::info!("mouse aiming: through the right stick (NativeAim = 0)");
     }
     // SAFETY: the image of [`BUILD`] at `base`, before the title runs.
-    unsafe { install(base, aim.sensitivity, aim.invert_y, aim.menus) };
+    unsafe { install_scene_observer(base) };
+}
+
+/// Installs only the read-only `LookInputBlock` observer on `LOOK_PULL` (no raw-input thread,
+/// no menu hooks, no mouse delta writes). Keeps `installed()` false.
+///
+/// # Safety
+/// `base` is the mapped title image of [`BUILD`], and no title thread runs.
+unsafe fn install_scene_observer(base: usize) {
+    let stub = match callhook::after_stub(look_returned) {
+        Ok(stub) => stub,
+        Err(e) => {
+            tracing::warn!("scene observer: not in, its return stub was not made: {e}");
+            return;
+        }
+    };
+    AFTER.store(stub, Ordering::Relaxed);
+    AIMING.store(false, Ordering::Release);
+    BASE.store(base, Ordering::Release);
+    // SAFETY: the caller's promise; `hook_entry` compares the prologue first.
+    match unsafe { callhook::hook_entry(base + LOOK_PULL, &LOOK_PULL_PROLOGUE, look_entered) } {
+        Ok(()) => {
+            tracing::info!(
+                at = format_args!("{:#x}", PREFERRED + LOOK_PULL),
+                "scene observer: LookInputBlock camera-look lock watched (read-only; mouse aiming off)"
+            );
+            larp_gpu::framewarp::set_look_lock_known();
+        }
+        Err(e) => {
+            BASE.store(0, Ordering::Release);
+            tracing::warn!("scene observer: not in, the look's entry is not the code expected: {e}");
+        }
+    }
 }
 
 /// Installs the look hook: `base` the title's image, of [`BUILD`];
@@ -224,6 +268,7 @@ pub unsafe fn install(base: usize, sensitivity: Option<f32>, invert_y: bool, men
         }
     };
     AFTER.store(stub, Ordering::Relaxed);
+    AIMING.store(true, Ordering::Release);
     BASE.store(base, Ordering::Release);
     // SAFETY: the caller's promise; `hook_entry` compares the prologue first.
     match unsafe { callhook::hook_entry(base + LOOK_PULL, &LOOK_PULL_PROLOGUE, look_entered) } {
@@ -242,6 +287,7 @@ pub unsafe fn install(base: usize, sensitivity: Option<f32>, invert_y: bool, men
             }
         }
         Err(e) => {
+            AIMING.store(false, Ordering::Release);
             BASE.store(0, Ordering::Release);
             tracing::warn!("mouse aiming: not in, the look's entry is not the code expected: {e}");
         }
@@ -298,6 +344,9 @@ unsafe extern "C" fn look_returned(_rax: u64, slot: *mut u64) {
         tracing::info!(locked, "mouse aiming: LookInputBlock camera-look lock state changed");
         // Sherex AMD 1.17: a scene's start takes the detail governor's scene steps at once.
         crate::settings::governor_scene(locked);
+    }
+    if !AIMING.load(Ordering::Relaxed) {
+        return;
     }
     if block_locked {
         if locked {

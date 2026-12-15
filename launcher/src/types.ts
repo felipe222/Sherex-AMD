@@ -6,8 +6,8 @@ export type SprintMode = 'click' | 'hold' | 'tap' | 'holda'
 export type PromptStyle = 'auto' | 'keys' | 'xbox' | 'playstation'
 export type AutoCenterMode = 'auto' | 'off' | 'on'
 export type LogFilter = 'all' | 'game' | 'shaders'
-export type PresetId = 'ember' | 'obsidian' | 'paper' | 'zinc' | 'chalk' | 'ink'
-export type BackendPresetId = 'ember' | 'obsidian' | 'paper' | 'zinc' | 'chalk'
+export type PresetId = 'ember' | 'obsidian' | 'paper' | 'zinc' | 'chalk' | 'ink' | 'pulso'
+export type BackendPresetId = 'ember' | 'obsidian' | 'paper' | 'zinc' | 'chalk' | 'pulso'
 
 export interface Paths {
   gameDir: string
@@ -44,7 +44,9 @@ export interface LaunchOptions {
   dstorageCacheGb: number | null
   useMfgUnlocker: boolean
   mfgUnlocker: string
+  xemfgFrames: number
   keyboardMouse: boolean
+  trueKeys: boolean
   asyncCompute: boolean
   deferLists: boolean
   rtHoldFrames: number | null
@@ -302,4 +304,13 @@ export interface SaveOverview {
   library: string
   lastFound: string | null
   sources: SaveSource[]
+}
+
+/** Sherex AMD 2.1.28: one key line of TrueKeys' truekeys.ini (`truekeys_keys`). */
+export interface TrueKeyLine {
+  section: string
+  line: number
+  key: string
+  actions: string
+  note: string
 }

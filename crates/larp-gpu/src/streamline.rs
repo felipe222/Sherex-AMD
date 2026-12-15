@@ -380,6 +380,33 @@ pub(crate) fn init(device: &ID3D12Device) {
     }
 }
 
+/// Loads OptiScaler (`LARP_OPTISCALER`, e.g. `optiscaler\OptiScaler.asi`) for the life of the
+/// process before DXGI/D3D12 initialization during gameplay. On AMD GPUs this hosts
+/// `OptiScaler\plugins\MFGUnlocker.asi` via OptiScaler's official plugin API so Intel's
+/// `libxess_fg.dll` unlocks 3x-6x multi-frame generation natively through [`crate::xefg`].
+pub(crate) fn load_optiscaler() {
+    static LOAD: std::sync::Once = std::sync::Once::new();
+    LOAD.call_once(|| {
+        let Some(path) = std::env::var_os("LARP_OPTISCALER").filter(|p| !p.is_empty()) else { return };
+        let path = match std::path::absolute(&path) {
+            Ok(path) => path,
+            Err(error) => {
+                tracing::warn!(?path, %error, "OptiScaler: could not resolve LARP_OPTISCALER");
+                return;
+            }
+        };
+        let name = wide(path.as_os_str());
+        // SAFETY: a terminated absolute DLL/ASI path explicitly provided by the launcher.
+        let module = unsafe { windows_sys::Win32::System::LibraryLoader::LoadLibraryW(name.as_ptr()) };
+        if module.is_null() {
+            let error = std::io::Error::last_os_error();
+            tracing::warn!(path = %path.display(), %error, "OptiScaler: could not load module");
+        } else {
+            tracing::info!(path = %path.display(), "OptiScaler: module loaded");
+        }
+    });
+}
+
 /// Loads the DLL requested by the user for the life of the process. Title
 /// startup calls this before creating an NVIDIA device. `init` also calls
 /// it before `slInit`.

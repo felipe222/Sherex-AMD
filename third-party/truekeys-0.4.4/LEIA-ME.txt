@@ -1,0 +1,10 @@
+TrueKeys 0.4.4 (FiveNine/truekeys, GPL-3.0-only), controles nativos de teclado e mouse.
+Compilado do codigo-fonte (zip truekeys-0.4.4 do GitHub de FiveNine) pelo Sherex AMD:
+  cargo build --release -p truekeys-runtime --features standin (truekeys.dll)
+  python tools/build_icon_library.py (input_icons_truekeys.gfx; icones Kenney CC0)
+Codigo-fonte: https://github.com/FiveNine/truekeys (tag 0.4.4). Licenca: LICENSE.txt.
+O launcher do Sherex instala na pasta do jogo quando a opcao "Teclado nativo (TrueKeys)" esta ligada.
+
+Codigo-fonte completo desta versao: truekeys-0.4.4-source.zip (o zip da tag 0.4.4, como baixado).
+Como compilar: dentro do zip, README.md, secao Build (cargo build --release -p truekeys-runtime --features standin;
+python tools/build_icon_library.py). Rust 1.98.1, sem dependencias externas no runtime.

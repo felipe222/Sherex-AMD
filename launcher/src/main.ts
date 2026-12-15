@@ -78,12 +78,12 @@ import type {
   UpdateInfo,
   ReleaseEntry,
   UpdateProgress,
-  Values,
-} from './types'
+  Values, TrueKeyLine } from './types'
 import { lang, langPref, num, setLangPref, startTranslating, t, tr, type LangPref } from './i18n'
 import './theme.css'
 import './style.css'
 import './shell.css'
+import './pulso.css'
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'Play', label: 'Play', icon: icons.play },
@@ -198,6 +198,12 @@ let bindingsLoading = false
 let bindingsError: string | undefined
 let bindingsSaveTimer: number | undefined
 let capturingBind: { action: string; index: number | null } | null = null
+// Sherex AMD 2.1.28: TrueKeys' key editor (the Controls tab with TrueKeys on).
+let tkLines: TrueKeyLine[] | null = null
+let tkError: string | undefined
+let tkLoading = false
+let tkSection = 'foot'
+let tkCapturing: TrueKeyLine | null = null
 let lookKeysOpen = false
 
 let telemetry: LiveTelemetry = { startedAt: null, fps: null, frameMs: null }
@@ -1660,7 +1666,35 @@ function renderUpscalingCallout(): string {
   const stack = dlssFgStackState()
 
   if (!nvidia) {
-    return `
+    // Sherex AMD: XeSS frame generation beyond 2x on AMD, configured directly from the launcher
+    // via `RTXMFG-Universal.json` + `RTX40MFG-UI.ini` (no in-game overlay menu, Backspace free).
+    const xemfg = config.launch.useMfgUnlocker
+    const xemfgFrames = Math.min(6, Math.max(2, Math.round(config.launch.xemfgFrames || 3)))
+    const xemfgSeg = xemfg
+      ? renderSegmentedHtml(
+          'option',
+          'xemfgFrames',
+          String(xemfgFrames),
+          [2, 3, 4, 5, 6].map(n => ({ value: String(n), label: `${n}×` })),
+        )
+      : ''
+    const xemfgCallout = `
+      <div class="callout" role="note">
+        <div class="callout-body">
+          <span class="callout-icon">${icons.info}</span>
+          <p class="callout-text">
+            <strong>XeSS acima de 2x (XeMFG via OptiScaler, experimental):</strong> o OptiScaler v10 carrega o MFG-Unlocker 1.7.3 (MIT) como plugin para desbloquear o XeSS FG nativo da Intel de <strong>2× a 6×</strong> na AMD, mantendo FSR 4 e HUD sem falhas. Configure o multiplicador direto aqui no launcher — sem menu dentro do jogo e com <strong>Backspace</strong> livre. Se travar, piscar ou cair, desligue aqui.
+          </p>
+        </div>
+        <div class="callout-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          ${xemfgSeg}
+          <label class="switch" title="XeSS acima de 2x (XeMFG)">
+            <input type="checkbox" data-option="useMfgUnlocker"${xemfg ? ' checked' : ''}>
+            <span class="switch-track"></span>
+          </label>
+        </div>
+      </div>`
+    return xemfgCallout + `
       <div class="callout" role="note">
         <div class="callout-body">
           <span class="callout-icon">${icons.info}</span>
@@ -2252,7 +2286,115 @@ function renderAppearanceSection(): string {
     </div>`
 }
 
+/** Sherex AMD 2.1.28: the names TrueKeys gives its sections, for the editor's picker. */
+const TK_SECTION_NAMES: Record<string, string> = {
+  common: 'Sempre', foot: 'A pé', aim: 'Mirando', wheel: 'Roda de armas', pool_ball: 'Sinuca (bola)', pool_cue: 'Sinuca (taco)',
+  vehicle: 'Veículos (todos)', car: 'Carro', motorbike: 'Moto', bicycle: 'Bicicleta', boat: 'Barco', heli: 'Helicóptero',
+  plane: 'Avião', passenger: 'Passageiro', radio: 'Rádio', radio_episodes: 'Rádio (episódios)', radio_tabs: 'Rádio (abas)',
+  talk: 'Conversa', menu: 'Menus e pausa', map: 'Mapa', minigame: 'Minigames',
+}
+
+/** Sherex AMD 2.1.28: TrueKeys' name for a key pressed (its `crates/controls/src/config.rs` names). */
+function tkKeyName(event: KeyboardEvent): string | null {
+  const c = event.code
+  if (/^Key[A-Z]$/.test(c)) return c.slice(3)
+  if (/^Digit[0-9]$/.test(c)) return c.slice(5)
+  if (/^F([1-9]|1[0-9]|2[0-4])$/.test(c)) return c
+  if (/^Numpad[0-9]$/.test(c)) return 'Num' + c.slice(6)
+  const names: Record<string, string> = {
+    Space: 'Space', Enter: 'Enter', NumpadEnter: 'Enter', Tab: 'Tab', Backspace: 'Backspace', CapsLock: 'CapsLock',
+    Pause: 'Pause', ShiftLeft: 'LShift', ShiftRight: 'RShift', ControlLeft: 'LCtrl', ControlRight: 'RCtrl',
+    AltLeft: 'LAlt', AltRight: 'RAlt', ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down',
+    Insert: 'Insert', Delete: 'Delete', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown',
+    NumpadMultiply: 'NumMul', NumpadAdd: 'NumAdd', NumpadSubtract: 'NumSub', NumpadDecimal: 'NumDecimal',
+    NumpadDivide: 'NumDiv', Semicolon: 'Semicolon', Equal: 'Equals', Comma: 'Comma', Minus: 'Minus', Period: 'Period',
+    Slash: 'Slash', IntlRo: 'Slash', Backquote: 'Grave', BracketLeft: 'LBracket', Backslash: 'Backslash',
+    IntlBackslash: 'Backslash', BracketRight: 'RBracket', Quote: 'Quote',
+  }
+  return names[c] ?? null
+}
+
+/** Sherex AMD 2.1.28: TrueKeys' name for a mouse button. */
+function tkMouseName(button: number): string | null {
+  return ['Mouse1', 'Mouse3', 'Mouse2', 'Mouse4', 'Mouse5'][button] ?? null
+}
+
+async function loadTrueKeys(): Promise<void> {
+  tkLoading = true
+  try {
+    tkLines = await invoke<TrueKeyLine[]>('truekeys_keys', { gameDir: config.paths.gameDir })
+    tkError = undefined
+  } catch (error) {
+    tkLines = null
+    tkError = error instanceof Error ? error.message : String(error)
+  } finally {
+    tkLoading = false
+  }
+  if (settingsTab === 'keybinds') drawSettingsTabContent()
+}
+
+async function commitTrueKey(name: string): Promise<void> {
+  const at = tkCapturing
+  tkCapturing = null
+  if (!at) return
+  if (name.toLowerCase() === at.key.toLowerCase()) {
+    drawSettingsTabContent()
+    return
+  }
+  try {
+    tkLines = await invoke<TrueKeyLine[]>('truekeys_set_key', { gameDir: config.paths.gameDir, line: at.line, old: at.key, new: name })
+    flashSaved(`${at.key} → ${name}`)
+  } catch (error) {
+    setNotice(error, true)
+  }
+  drawSettingsTabContent()
+}
+
+function renderTrueKeysEditor(): string {
+  const head = `<div class="setting-row" style="border:1px solid var(--accent, #6aa3ff);border-radius:8px;padding:10px 12px;margin-bottom:12px">
+      <div class="setting-info">
+        <div class="setting-label-row"><span class="setting-label">Teclas do TrueKeys</span></div>
+        <p class="setting-desc">Clique numa tecla e aperte a nova (teclado, botões do mouse ou rodinha; Esc cancela). Vale no jogo em até 1 s, mesmo com ele aberto. Cada seção é um estado do jogo: a pé, mirando, em cada veículo, nos menus e no mapa. Uma tecla não pode fazer duas coisas na mesma seção. O que cada tecla faz é a ação do próprio jogo (o arquivo explica o formato, para quem quer mudar as ações também).</p>
+      </div>
+      <div class="setting-control-cell" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+        <button type="button" class="btn sm ghost" data-tk-action="reload">${icons.refresh}<span>Recarregar</span></button>
+        <button type="button" class="btn sm ghost" data-tk-action="open">Abrir truekeys.ini</button>
+        <button type="button" class="btn sm" data-tk-action="reset">Restaurar padrão</button>
+      </div>
+    </div>`
+  if (tkLoading && !tkLines) return `${head}<div class="empty-state">Lendo truekeys.ini…</div>`
+  if (!tkLines) {
+    return `${head}<div class="empty-state">${esc(tkError || 'truekeys.ini ainda não existe: jogue uma vez com o TrueKeys ligado.')}</div>`
+  }
+  const sections = [...new Set(tkLines.map(l => l.section))]
+  if (!sections.includes(tkSection)) tkSection = sections[0] ?? 'foot'
+  const picker = `<div class="segmented" role="radiogroup" aria-label="Seções do TrueKeys" style="flex-wrap:wrap;margin-bottom:10px">${sections
+    .map(s => `<button type="button" class="seg-btn" data-tk-section="${esc(s)}" aria-pressed="${s === tkSection}">${esc(TK_SECTION_NAMES[s] ?? s)}</button>`)
+    .join('')}</div>`
+  const rows = tkLines
+    .filter(l => l.section === tkSection)
+    .map(l => {
+      const capturing = tkCapturing?.line === l.line
+      return `<div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label-row"><span class="setting-label"><code>${esc(l.actions || '(nada)')}</code></span></div>
+          ${l.note ? `<p class="setting-desc">${esc(l.note)}</p>` : ''}
+        </div>
+        <div class="setting-control-cell">
+          <button type="button" class="btn sm${capturing ? ' primary' : ''}" data-tk-capture="${l.line}" title="Trocar a tecla">${capturing ? 'Aperte uma tecla…' : esc(l.key)}</button>
+        </div>
+      </div>`
+    })
+    .join('')
+  return `${head}${picker}<div class="flat-rows">${rows}</div>`
+}
+
 function renderKeybindsTab(): string {
+  // Sherex AMD 2.1.28: with TrueKeys on, its keys are the ones that count.
+  if (config.launch.trueKeys) {
+    if (!tkLines && !tkLoading && !tkError) void loadTrueKeys()
+    return renderTrueKeysEditor()
+  }
   if (bindingsLoading && !bindingsState) {
     return `<div class="empty-state">Loading bindings.ini…</div>`
   }
@@ -2336,7 +2478,15 @@ function renderKeybindsTab(): string {
 
   // Sherex AMD 1.17: these keys only count with "Teclado e mouse no jogo" on (LARP_MNK=1); players
   // changed them with it off and saw nothing change in the game.
-  const mnkOff = !config.launch.keyboardMouse
+  // Sherex AMD 2.0.29: with TrueKeys on these keys are not the ones that count: its truekeys.ini is.
+  const mnkOff = config.launch.trueKeys
+    ? `<div class="setting-row" style="border:1px solid var(--accent, #6aa3ff);border-radius:8px;padding:10px 12px;margin-bottom:12px">
+        <div class="setting-info">
+          <div class="setting-label-row"><span class="setting-label">TrueKeys ligado</span></div>
+          <p class="setting-desc">Com o TrueKeys as teclas são as do arquivo truekeys.ini, na pasta do jogo (ele explica o formato; mudanças valem em até 1 s com o jogo aberto). As teclas abaixo são as do teclado do motor, que fica desligado.</p>
+        </div>
+      </div>`
+    : !config.launch.keyboardMouse
     ? `<div class="setting-row" style="border:1px solid var(--warn, #d9a441);border-radius:8px;padding:10px 12px;margin-bottom:12px">
         <div class="setting-info">
           <div class="setting-label-row"><span class="setting-label">"Teclado e mouse no jogo" está desligado</span></div>
@@ -3547,8 +3697,11 @@ function renderPrepInner(): string {
     <p class="prep-sub">${esc(
       t('With the game closed, at full speed, leaving a processor free: the launcher and the PC stay usable.', 'Com o jogo fechado, na velocidade máxima, deixando um núcleo livre: o launcher e o PC continuam usáveis.'),
     )}${prep.thenPlay ? ' ' + esc(t('The game starts when this is done.', 'O jogo abre quando terminar.')) : ''}</p>
-    <div class="prep-stage">${esc(stage)}</div>
-    <div class="prep-bar${pct === null ? ' is-waiting' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct ?? 0)}">
+    <div class="prep-stage-row">
+      <div class="prep-stage">${esc(stage)}</div>
+      <span class="prep-percent" data-no-i18n>${pct === null ? '…' : Math.floor(pct) + '%'}</span>
+    </div>
+    <div class="prep-bar${pct === null ? ' is-waiting' : ''}" role="progressbar" aria-label="${esc(stage)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct ?? 0)}">
       <span style="width:${(pct ?? 100).toFixed(2)}%"></span>
     </div>
     <div class="prep-counts" data-no-i18n>${esc(counts)}</div>
@@ -3559,9 +3712,31 @@ function renderPrepInner(): string {
           esc(t('The next Play goes on where this stopped.', 'O próximo Play continua de onde parou.'))
         : esc(t('Cancel stops it now; what is done is kept and the next preparation goes on from here.', 'Cancelar para agora; o que já ficou pronto está guardado e a próxima preparação continua daqui.'))
     }</p>
-    <div class="prep-actions">
+    <div class="prep-actions" data-cancel-asked="${prep.cancelAsked ? '1' : '0'}">
       <button type="button" class="btn" data-prep="cancel"${prep.cancelAsked ? ' disabled' : ''}>${esc(cancelLabel)}</button>
     </div>`
+}
+
+/** Updates the open card in place (stage, percentage, bar, counts), so the bar's width eases
+ *  instead of restarting at every log line; false when the card has to be drawn again. */
+function updatePrepInPlace(card: HTMLElement): boolean {
+  const bar = card.querySelector<HTMLElement>('.prep-bar')
+  const fill = bar?.querySelector<HTMLElement>('span')
+  const stageEl = card.querySelector<HTMLElement>('.prep-stage')
+  const percent = card.querySelector<HTMLElement>('.prep-percent')
+  const countsEl = card.querySelector<HTMLElement>('.prep-counts')
+  const actions = card.querySelector<HTMLElement>('.prep-actions')
+  if (!bar || !fill || !stageEl || !percent || !countsEl || !actions) return false
+  if (actions.dataset.cancelAsked !== (prep.cancelAsked ? '1' : '0')) return false
+  const { stage, pct, counts } = prepProgress()
+  stageEl.textContent = stage
+  percent.textContent = pct === null ? '…' : `${Math.floor(pct)}%`
+  bar.classList.toggle('is-waiting', pct === null)
+  bar.setAttribute('aria-label', stage)
+  bar.setAttribute('aria-valuenow', String(Math.round(pct ?? 0)))
+  fill.style.width = `${(pct ?? 100).toFixed(2)}%`
+  countsEl.textContent = counts
+  return true
 }
 
 /** Brings the tab and its rail item up to date (the tab's card in place, not the whole pane). */
@@ -3569,8 +3744,9 @@ function renderPrep(): void {
   updatePrepNav()
   if (tab !== 'Shaders') return
   const card = el('prep-card')
-  if (card && prep.open && !prep.error) card.innerHTML = renderPrepInner()
-  else renderPane()
+  if (card && prep.open && !prep.error) {
+    if (!updatePrepInPlace(card)) card.innerHTML = renderPrepInner()
+  } else renderPane()
 }
 
 async function prepAction(action: string): Promise<void> {
@@ -3819,8 +3995,17 @@ function setLaunchOptionValue(key: keyof LaunchOptions, value: string | boolean 
   Object.assign(config.launch, { [key]: value })
   if (key === 'console') dropNativeOnSeriesS()
   const field = launchFields.find(f => f.key === key)
-  const label = key === 'resolution' ? 'Resolution' : field?.label ?? key
-  const valStr = typeof value === 'boolean' ? (value ? 'On' : 'Off') : value == null ? 'Default' : formatChoiceLabel(String(value))
+  const label = key === 'resolution' ? 'Resolution' : key === 'xemfgFrames' ? 'XeMFG' : field?.label ?? key
+  const valStr =
+    key === 'xemfgFrames'
+      ? `${value}×`
+      : typeof value === 'boolean'
+        ? value
+          ? 'On'
+          : 'Off'
+        : value == null
+          ? 'Default'
+          : formatChoiceLabel(String(value))
   void saveConfig(`${label}: ${valStr}`).catch(() => undefined)
   refreshSettingsViewPreservingFocus()
 }
@@ -5414,6 +5599,33 @@ function wireEvents(): void {
         }
         await applyUiScale()
         return
+      } else if (button.dataset.tkCapture) {
+        const line = Number.parseInt(button.dataset.tkCapture, 10)
+        tkCapturing = tkLines?.find(l => l.line === line) ?? null
+        drawSettingsTabContent()
+        return
+      } else if (button.dataset.tkSection) {
+        tkSection = button.dataset.tkSection
+        tkCapturing = null
+        drawSettingsTabContent()
+        return
+      } else if (button.dataset.tkAction) {
+        const what = button.dataset.tkAction
+        tkCapturing = null
+        if (what === 'reload') {
+          tkLines = null
+          tkError = undefined
+          await loadTrueKeys()
+        } else if (what === 'open') {
+          await invoke<void>('truekeys_open', { gameDir: config.paths.gameDir })
+        } else if (what === 'reset') {
+          if (window.confirm('Voltar todas as teclas do TrueKeys ao padrão? O arquivo de agora fica guardado ao lado como truekeys.ini.antes-<data>.')) {
+            tkLines = await invoke<TrueKeyLine[]>('truekeys_reset', { gameDir: config.paths.gameDir, larpExe: config.paths.larpExe })
+            flashSaved('Teclas do TrueKeys no padrão')
+            drawSettingsTabContent()
+          }
+        }
+        return
       } else if (button.dataset.kbCancel) {
         capturingBind = null
         drawSettingsTabContent()
@@ -5486,8 +5698,9 @@ function wireEvents(): void {
           saveTitleSetting(key, val)
           refreshSettingsViewPreservingFocus()
         } else {
-          // Sherex AMD: a switch shown as two buttons (Gameplay: controller / mouse and keyboard).
-          const typed = typeof config.launch[key as keyof LaunchOptions] === 'boolean' ? val === 'true' : val
+          // Sherex AMD: segmented buttons for boolean, numeric (e.g. xemfgFrames), or string launch options.
+          const cur = config.launch[key as keyof LaunchOptions]
+          const typed = typeof cur === 'boolean' ? val === 'true' : typeof cur === 'number' ? Number(val) : val
           setLaunchOptionValue(key as keyof LaunchOptions, typed)
         }
       } else if (button.dataset.revertKind && button.dataset.revertKey) {
@@ -5674,6 +5887,18 @@ function wireEvents(): void {
   document.addEventListener(
     'keydown',
     event => {
+      if (tkCapturing) {
+        event.preventDefault()
+        event.stopPropagation()
+        if (event.key === 'Escape') {
+          tkCapturing = null
+          drawSettingsTabContent()
+          return
+        }
+        const name = tkKeyName(event)
+        if (name) void commitTrueKey(name)
+        return
+      }
       if (capturingBind) {
         event.preventDefault()
         event.stopPropagation()
@@ -5728,6 +5953,15 @@ function wireEvents(): void {
   document.addEventListener(
     'mousedown',
     event => {
+      if (tkCapturing) {
+        const target = event.target as HTMLElement | null
+        if (target?.closest('[data-tk-capture]')?.getAttribute('data-tk-capture') === String(tkCapturing.line) && event.button === 0) return
+        event.preventDefault()
+        event.stopPropagation()
+        const name = tkMouseName(event.button)
+        if (name) void commitTrueKey(name)
+        return
+      }
       if (!capturingBind) return
       const target = event.target as HTMLElement | null
       if (target?.closest('[data-kb-cancel], [data-kb-bind-esc]')) return
@@ -5742,7 +5976,7 @@ function wireEvents(): void {
   document.addEventListener(
     'contextmenu',
     event => {
-      if (capturingBind) {
+      if (capturingBind || tkCapturing) {
         event.preventDefault()
       }
     },
@@ -5752,6 +5986,12 @@ function wireEvents(): void {
   document.addEventListener(
     'wheel',
     event => {
+      if (tkCapturing && event.deltaY !== 0) {
+        event.preventDefault()
+        event.stopPropagation()
+        void commitTrueKey(event.deltaY < 0 ? 'WheelUp' : 'WheelDown')
+        return
+      }
       if (!capturingBind || event.deltaY === 0) return
       event.preventDefault()
       event.stopPropagation()
@@ -5881,7 +6121,7 @@ function mountShell(): void {
       <div class="shell">
         <aside class="rail" aria-label="Launcher navigation">
           <div class="wordmark" data-tauri-drag-region aria-label="Sherex AMD, base VODKA ${VODKA_BASE}">
-            <span class="wordmark-name" data-tauri-drag-region>SHEREX</span>
+            <span class="wordmark-name" data-tauri-drag-region>SHEREX<span class="wordmark-x" aria-hidden="true" data-tauri-drag-region>X</span></span>
             <span class="wordmark-by" data-tauri-drag-region>AMD · base VODKA ${VODKA_BASE}</span>
           </div>
           <nav class="rail-nav" role="tablist" aria-orientation="vertical" aria-label="Primary views">

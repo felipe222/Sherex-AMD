@@ -73,7 +73,10 @@ impl Usage {
     }
 
     fn expired(&mut self, finished: u64, now: u64) -> bool {
-        self.reusable(finished) && now.saturating_sub(*self.idle_since.get_or_insert(now)) >= IDLE_MS
+        // Sherex AMD 2.0.31: the smoother shortens the window in a long session
+        // (`crate::smoother`); it never lengthens it.
+        let idle_ms = crate::smoother::idle_ms(IDLE_MS);
+        self.reusable(finished) && now.saturating_sub(*self.idle_since.get_or_insert(now)) >= idle_ms
     }
 }
 
@@ -101,6 +104,10 @@ impl<B> Staging<B> {
     pub(crate) fn trim(&mut self, finished: u64, now: u64) -> Vec<B> {
         let mut idle = 0usize;
         let mut released = Vec::new();
+        // Sherex AMD 2.0.31: in a long session the smoother asks for every spare
+        // arena at once (only the one being cut from stays), instead of the four
+        // this kept idle; the arenas are 16 MiB each (`crate::smoother`).
+        let spares = if crate::smoother::drop_spares() { 0 } else { MAX_IDLE_ARENAS };
         for (i, slot) in self.arenas.iter_mut().enumerate() {
             if Some(i) == self.current {
                 continue;
@@ -109,7 +116,7 @@ impl<B> Staging<B> {
                 continue;
             };
             if arena.usage.reusable(finished) {
-                if arena.usage.expired(finished, now) || idle >= MAX_IDLE_ARENAS {
+                if arena.usage.expired(finished, now) || idle >= spares {
                     released.push(slot.take().unwrap().buffer);
                 } else {
                     idle += 1;
@@ -119,7 +126,7 @@ impl<B> Staging<B> {
         while self.arenas.last().is_some_and(Option::is_none) {
             self.arenas.pop();
         }
-        if self.arenas.is_empty() && self.arenas.capacity() > MAX_IDLE_ARENAS {
+        if self.arenas.is_empty() && self.arenas.capacity() > spares {
             self.arenas.shrink_to_fit();
         }
         released

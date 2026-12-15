@@ -411,7 +411,7 @@ impl Locked<'_> {
         let own = ELASTIC_BASE.load(Relaxed);
         // A scene gives the whole budget back in the "cenas" mode alone (in the others its
         // allowance comes with the next frame's tick, `scene_allowance`).
-        if !pool_limit_on() || own <= self.budget() || !(pause_held(self.0.pause) || (limit_scene() && pool_limit() == PoolLimit::Scenes)) {
+        if !pool_limit_on() || own <= self.budget() || !(pause_easing(self.0.pause) || (limit_scene() && pool_limit() == PoolLimit::Scenes)) {
             return false;
         }
         // SAFETY: the title's pool budget, eight bytes in its image; written under the lock this holds.
@@ -1779,6 +1779,29 @@ fn pause_held(at: usize) -> bool {
     at != 0 && unsafe { (at as *const u8).read_volatile() } & 2 != 0
 }
 
+/// Sherex AMD 2.0.38: whether the title is paused *or* has just been, for the limiter's budget.
+/// Keeps the own budget for [`PAUSE_EASE_MS`] after leaving pause so streaming back into the world
+/// is not refused on the very first frames back.
+fn pause_easing(at: usize) -> bool {
+    static ENDED_MS: AtomicU64 = AtomicU64::new(0);
+    if pause_held(at) {
+        ENDED_MS.store(crate::host::now_ms().saturating_add(pause_ease_ms()), Relaxed);
+        return true;
+    }
+    let until = ENDED_MS.load(Relaxed);
+    until != 0 && crate::host::now_ms() < until
+}
+
+/// Sherex AMD 2.0.38: how long after a pause the pool keeps its own budget (`LARP_PAUSE_EASE_MS`,
+/// default 1500; 0 is the pause byte alone, as before).
+fn pause_ease_ms() -> u64 {
+    static MS: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *MS.get_or_init(|| {
+        std::env::var("LARP_PAUSE_EASE_MS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(PAUSE_EASE_MS)
+    })
+}
+const PAUSE_EASE_MS: u64 = 1_500;
+
 /// Sherex AMD 1.17: the limiter's budget from the elastic budget's `next`, the pool's own
 /// budget `base`, its use `used` and the budget `lent` now: the own budget at least while
 /// `paused`; while it `holds` ([`limit_holds`]), at most the use (rounded up to a step, so never
@@ -1858,7 +1881,7 @@ pub(crate) fn elastic_tick(card: u64, room: u64, target: u64, past: bool) -> Opt
     let mut next = elastic_next(budget, base, ELASTIC_MOST.load(Relaxed), used, refused, calm, card, room, target);
     let mode = pool_limit();
     if mode != PoolLimit::Off {
-        let paused = pause_held(TITLE.get().map_or(0, |t| t.pause));
+        let paused = pause_easing(TITLE.get().map_or(0, |t| t.pause));
         let limit = pool_limit_mb() << 20;
         // A limit of the player's own holds earlier, never later than the system's budget; in the
         // game the margin under the budget too (`pool_limit_margin`).

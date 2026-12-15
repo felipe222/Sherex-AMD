@@ -65,9 +65,17 @@ pub struct LaunchOptions {
     pub dstorage_cache_gb: Option<u64>,
     pub use_mfg_unlocker: bool,
     pub mfg_unlocker: PathBuf,
+    /// Sherex AMD: XeMFG standalone target multiplier (2..=6, default 3) written directly into
+    /// `RTXMFG-Universal.json` by the launcher so the player configures XeMFG here without ever
+    /// needing the in-game overlay menu or Backspace hotkey.
+    pub xemfg_frames: u32,
     /// Sherex AMD: mouse and keyboard play the game (`LARP_MNK`). Off leaves the player's slot to
     /// the controller (an XInput pad was only read in the F10 menu with it on).
     pub keyboard_mouse: bool,
+    /// Sherex AMD 2.0.29: TrueKeys' native keyboard and mouse controls (`crate::truekeys`), installed
+    /// in the game folder at each Play while on and taken out when off; the engine's own keyboard
+    /// and mouse, its raw-input thread and its prompt icons then stay off.
+    pub true_keys: bool,
     /// Sherex AMD: VODKA 0.5.0's true async compute queue (`LARP_ASYNC_COMPUTE`), off on AMD.
     pub async_compute: bool,
     /// Sherex AMD: VODKA 0.5.0's deferred list translation on our threads (`LARP_DEFER_LISTS`).
@@ -190,7 +198,9 @@ impl Default for LaunchOptions {
             dstorage_cache_gb: None,
             use_mfg_unlocker: false,
             mfg_unlocker: PathBuf::new(),
+            xemfg_frames: 3,
             keyboard_mouse: false,
+            true_keys: false,
             async_compute: false,
             defer_lists: true,
             rt_hold_frames: Some(300),
@@ -421,7 +431,7 @@ impl Config {
         ensure!(
             matches!(
                 self.theme.preset.as_str(),
-                "ember" | "obsidian" | "paper" | "zinc" | "chalk"
+                "ember" | "obsidian" | "paper" | "zinc" | "chalk" | "pulso"
             ),
             "Unknown theme"
         );

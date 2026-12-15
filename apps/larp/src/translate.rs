@@ -1114,6 +1114,8 @@ pub fn prepare_shaders(
     larp_hle::modules::d3d12x::use_shader_cache(cache_dir.clone());
     shader_replace::open().map_err(anyhow::Error::msg)?;
     larp_hle::modules::d3d12x::prepare_host_for_cache();
+    // Sherex AMD 2.0.29: a fault of the driver's compiler on one program refuses it, not the whole run.
+    larp_gpu::pipeline::guard_prepared_pipelines();
     let device = open_host(pipelines, Host::new)?.map(|h| (h, host::stub_ps()));
 
     println!("cache_dir    {}", cache_dir.display());

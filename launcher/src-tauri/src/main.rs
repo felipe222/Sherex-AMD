@@ -16,6 +16,7 @@ mod runtimes;
 mod saves;
 mod settings;
 mod shortcut;
+mod truekeys;
 mod updater;
 
 use std::{
@@ -171,6 +172,48 @@ fn save_bindings(
     let _lock = state.settings_io.lock().unwrap();
     let target = bindings::resolve_path(&bindings_path, &game_dir, &state.base);
     reply(bindings::save(&target, bindings))
+}
+
+/// Sherex AMD 2.1.28: the key lines of TrueKeys' `truekeys.ini` in the game folder.
+#[tauri::command]
+fn truekeys_keys(state: State<'_, Launcher>, game_dir: PathBuf) -> Reply<Vec<truekeys::KeyLine>> {
+    let _lock = state.settings_io.lock().unwrap();
+    reply(truekeys::load_keys(&game_dir))
+}
+
+/// Sherex AMD 2.1.28: one key of `truekeys.ini` changed (`truekeys::set_key`).
+#[tauri::command]
+fn truekeys_set_key(
+    state: State<'_, Launcher>,
+    game_dir: PathBuf,
+    line: usize,
+    old: String,
+    new: String,
+) -> Reply<Vec<truekeys::KeyLine>> {
+    let _lock = state.settings_io.lock().unwrap();
+    reply(truekeys::set_key(&game_dir, line, &old, &new))
+}
+
+/// Sherex AMD 2.1.28: TrueKeys' default keys back (`truekeys::reset_keys`).
+#[tauri::command]
+fn truekeys_reset(state: State<'_, Launcher>, game_dir: PathBuf, larp_exe: PathBuf) -> Reply<Vec<truekeys::KeyLine>> {
+    let _lock = state.settings_io.lock().unwrap();
+    reply(process::runtime_dir(&larp_exe).and_then(|root| truekeys::reset_keys(&game_dir, &root)))
+}
+
+/// Sherex AMD 2.1.28: `truekeys.ini` opened in Notepad.
+#[tauri::command]
+fn truekeys_open(game_dir: PathBuf) -> Reply<()> {
+    reply((|| {
+        let ini = game_dir.join("truekeys.ini");
+        ensure!(ini.is_file(), "{} does not exist (turn TrueKeys on and Play once)", ini.display());
+        let notepad = std::env::var_os("WINDIR")
+            .map(PathBuf::from)
+            .context("The Windows folder could not be located")?
+            .join("notepad.exe");
+        process::command(notepad).arg(ini).spawn().context("Opening truekeys.ini")?;
+        Ok(())
+    })())
 }
 
 #[tauri::command]
@@ -681,6 +724,10 @@ fn main() {
             shaders_prepared,
             install_update,
             open_logs,
+            truekeys_keys,
+            truekeys_set_key,
+            truekeys_reset,
+            truekeys_open,
             last_crash,
             open_crash_report,
             open_link,

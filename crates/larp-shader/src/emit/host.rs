@@ -36,6 +36,29 @@ pub unsafe fn create_pipeline(desc: PipelineDesc<'_>) -> windows::core::Result<I
 }
 // sherex-key-skip: end
 
+// sherex-key-skip: begin
+/// Sherex AMD 2.0.29: who makes the checks' pipelines in the shader preparation, once set: the GPU
+/// layer's compiler guard (`larp_gpu::pipeline::guard_prepared_pipelines`), so that a fault of the
+/// driver's shader compiler on one program refuses that program instead of ending the preparation.
+/// Outside the translation key: what a pipeline check makes is not a translation.
+pub type PipelineCreator = unsafe fn(PipelineDesc<'_>) -> windows::core::Result<ID3D12PipelineState>;
+static CREATOR: std::sync::OnceLock<PipelineCreator> = std::sync::OnceLock::new();
+
+/// Sets the [`PipelineCreator`] of the checks; the first one set holds.
+pub fn set_pipeline_creator(creator: PipelineCreator) {
+    let _ = CREATOR.set(creator);
+}
+
+/// The pipeline made through the creator set, `None` while none is.
+///
+/// # Safety
+/// As [`create_pipeline`].
+unsafe fn created(desc: PipelineDesc<'_>) -> Option<windows::core::Result<ID3D12PipelineState>> {
+    // SAFETY: by the caller.
+    CREATOR.get().map(|create| unsafe { create(desc) })
+}
+// sherex-key-skip: end
+
 /// A host device for the checks. One is shared by every thread of a batch
 /// (`larp` `translate`): `ID3D12Device` is `Send` and `Sync` in the
 /// `windows` crate and D3D12 devices are free-threaded, pipeline and root
@@ -293,6 +316,12 @@ impl Host {
             },
             ..Default::default()
         };
+        // sherex-key-skip: begin
+        // SAFETY: the description points at live data.
+        if let Some(made) = unsafe { created(PipelineDesc::Compute(&self.device, &desc)) } {
+            return made.map_err(|e| self.explained(e));
+        }
+        // sherex-key-skip: end
         let _zone = larp_tracy::zone!("pipeline: create (compute)");
         // SAFETY: the description points at live data.
         unsafe { self.device.CreateComputePipelineState(&desc) }.map_err(|e| self.explained(e))
@@ -412,6 +441,12 @@ impl Host {
             desc.DSVFormat = DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
             desc.DepthStencilState.StencilEnable = true.into();
         }
+        // sherex-key-skip: begin
+        // SAFETY: the description points at live data.
+        if let Some(made) = unsafe { created(PipelineDesc::Graphics(&self.device, &desc)) } {
+            return made.map_err(err);
+        }
+        // sherex-key-skip: end
         let _zone = larp_tracy::zone!("pipeline: create (graphics)");
         // SAFETY: the description points at live data.
         let pso = unsafe { self.device.CreateGraphicsPipelineState(&desc) };
@@ -524,6 +559,12 @@ impl Host {
             pPipelineStateSubobjectStream: (&raw mut stream).cast(),
         };
         let device: ID3D12Device2 = self.device.cast().map_err(err)?;
+        // sherex-key-skip: begin
+        // SAFETY: the stream points at live data and outlives the call.
+        if let Some(made) = unsafe { created(PipelineDesc::Stream(&device, &desc)) } {
+            return made.map_err(err);
+        }
+        // sherex-key-skip: end
         let _zone = larp_tracy::zone!("pipeline: create (mesh)");
         // SAFETY: the stream points at live data and outlives the call.
         unsafe { device.CreatePipelineState(&desc) }.map_err(err)

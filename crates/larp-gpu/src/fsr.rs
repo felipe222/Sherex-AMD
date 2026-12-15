@@ -398,7 +398,13 @@ pub(crate) fn dispatch(ctx: &Context, ctx_flags: u32, desc: *const u8, title_lis
             d.header.next = std::ptr::null_mut();
             d.command_list = list.list.as_raw();
             for (i, resource) in d.resources.iter_mut().enumerate() {
-                let stated = if moved.iter().any(|m| m.0 == i) { needs(i) } else { title.resources[i].state };
+                let mut stated = if moved.iter().any(|m| m.0 == i) { needs(i) } else { title.resources[i].state };
+                // Sherex AMD: normalize input resource states to COMPUTE_READ / PIXEL_COMPUTE_READ so
+                // external upscaler hooks (e.g. MFGUnlocker XeMFG standalone) always recognize the
+                // FfxApiResourceState of depth and motion vectors and never drop inputs as no_inputs.
+                if i != OUTPUT && stated & ffx::STATE_COMPUTE_READ != 0 {
+                    stated &= ffx::STATE_PIXEL_COMPUTE_READ;
+                }
                 *resource = match host[i] {
                     Some(h) => ffx::resource(h, stated),
                     None => ffx::Resource::NONE,

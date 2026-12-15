@@ -119,7 +119,9 @@ const OWNED_DIRS: [&str; 3] = [SHADER_DIR, "licencas", crate::process::NVIDIA_SH
 /// the mod menu never came. [`missing_package_files`] finds what is missing of them.
 /// Sherex AMD 1.17: and `pipeline-list` (the game's pipelines as runs of ours listed them, which the
 /// shader preparation makes on a first start: `process::PIPELINE_SEED`).
-const LATE_DIRS: [&str; 3] = ["kerosene", "lafy", "pipeline-list"];
+/// Sherex AMD 2.1.28: and `truekeys` (TrueKeys' DLL, icons and default keys) and `mfg` (the MFG Unlocker,
+/// XeSS beyond 2x on AMD).
+const LATE_DIRS: [&str; 5] = ["kerosene", "lafy", "pipeline-list", "truekeys", "mfg"];
 
 /// Sherex AMD: whether a release asset is the Sherex zip (the full package, not the
 /// `-update.zip` one made to be extracted over an install by hand).

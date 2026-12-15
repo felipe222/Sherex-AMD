@@ -27,16 +27,19 @@ const LIVE: u8 = 2;
 /// A call below this weight (steps and 64 KiB units of bytes) is not split.
 /// Defaults to 512 on <=12T CPUs to avoid over-splitting into 6-8 submits/frame
 /// while CPU-bound, and 256 on larger CPUs (`LARP_SEND_AS_PREPARED_MIN_WEIGHT`).
+///
+/// Sherex AMD 2.0.42: the launcher pins 256 on every AMD card, which turns the
+/// protection above off — on a 12-thread CPU it produced `groups_per_frame=6`
+/// with high split overhead. The floor is the CPU's own now, so the launcher's
+/// 256 can only raise it, never lower it.
 fn min_weight() -> u64 {
     static MIN: OnceLock<u64> = OnceLock::new();
     *MIN.get_or_init(|| {
+        let floor = if crate::host::effective_frame_threads() <= 12 { 512 } else { 256 };
         std::env::var("LARP_SEND_AS_PREPARED_MIN_WEIGHT")
             .ok()
-            .and_then(|v| v.trim().parse().ok())
-            .unwrap_or_else(|| {
-                let logical = crate::host::effective_frame_threads();
-                if logical <= 12 { 512 } else { 256 }
-            })
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .map_or(floor, |asked| asked.max(floor))
     })
 }
 

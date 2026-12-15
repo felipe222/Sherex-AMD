@@ -1,0 +1,6 @@
+Universal MFG-Unlocker 1.7.3 (dashdogy/MFG-Unlocker, MIT), a DLL oficial da release v1.7.3 sem mudancas
+(zip MFGUnlocker-v1.7.3.zip sha256 004a22747fd00aa0ea906b5d9a6f2f7ef35578631b7f3849da73cba811cd1222; DLL sha256
+ae31d1d40ad47c017e7a61c94b40ee828475ebc544bf4a84711c70b7fa46db7c). Codigo-fonte: https://github.com/dashdogy/MFG-Unlocker
+No Sherex AMD: opcao "XeSS acima de 2x (XeMFG, experimental)" na aba Upscaling do launcher (placas AMD/Intel).
+O XeMFG usa o XeSS FG da Intel (pasta xess\, copiado para RTXMFG-XeSS\): a licenca da Intel nao permite alterar
+o funcionamento do XeSS; use por sua conta.

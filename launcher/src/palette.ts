@@ -173,6 +173,29 @@ export const PALETTE_PRESETS: PalettePreset[] = [
       danger: '#ffffff',
     },
   },
+  {
+    id: 'pulso',
+    backendPreset: 'pulso',
+    name: 'Pulso',
+    tagline: 'Branco e preto · X vermelho',
+    scheme: 'light',
+    tokens: {
+      bg: '#ffffff',
+      'bg-elevated': '#ffffff',
+      surface: '#f1f1f1',
+      'surface-hover': '#e5e5e5',
+      border: '#171717',
+      'border-strong': '#000000',
+      fg: '#111111',
+      'fg-muted': '#424242',
+      'fg-subtle': '#626262',
+      accent: '#171717',
+      'accent-fg': '#ffffff',
+      ok: '#222222',
+      warn: '#555555',
+      danger: '#901d28',
+    },
+  },
 ]
 
 const HEX_RE = /^#[\da-f]{6}$/i

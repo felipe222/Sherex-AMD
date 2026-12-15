@@ -572,14 +572,15 @@ pub(crate) const MOST_PRESSURE: u32 = 4;
 /// The most the card past its target raises the pressure to (far and middle
 /// bands thinned, the nearest whole).
 const CARD_OVER_MOST: u32 = 2;
-/// Sherex AMD (VIctory 8 GB): frames in a row with the card at the system's
-/// budget before the next level past [`CARD_OVER_MOST`] (the title sheds the
-/// levels taken only as it looks at its textures again, which takes seconds).
-const PAST_RAISE_FRAMES: u32 = 60;
+/// Sherex AMD (VIctory 8 GB): frames in a row with the card near/past the system's
+/// budget before the next level past [`CARD_OVER_MOST`] (~1 s at 20 fps so textures thin
+/// before Windows evicts VRAM to RAM; was 60 frames = 3-5 s too late in test 59).
+const PAST_RAISE_FRAMES: u32 = 20;
 /// Sherex AMD (VIctory 8 GB): [`Sample::card_past`] counts this far under the
-/// system's budget, and [`Sample::card_near`] this far.
-const PAST_MARGIN: u64 = 32 << 20;
-const NEAR_ROOM: u64 = 128 << 20;
+/// system's budget (256 MB headroom before Windows evicts, was 32 MB), and
+/// [`Sample::card_near`] this far (512 MB, was 128 MB).
+const PAST_MARGIN: u64 = 256 << 20;
+const NEAR_ROOM: u64 = 512 << 20;
 const RAISE_FRAMES: u32 = 8;
 const LOWER_FRAMES: u32 = 450;
 const BOUNCE_FRAMES: u32 = 300;
@@ -654,9 +655,10 @@ impl StreamPressure {
 /// thinnest and the card is still past the system's budget: thousandths of the launch's
 /// category target, and frames in a row pressed (past) and calm (under the target).
 static SHRINK: Mutex<(u64, u32, u32)> = Mutex::new((1000, 0, 0));
-/// Frames at the most pressure and past the system's budget before a step down (3 s at 30 fps),
+/// Frames at the most pressure and near/past the system's budget before a step down
+/// (~1.5 s at 20 fps; was 90 frames = >60 s to reach 50% at 7 fps in test 59),
 /// frames under the target before a step back up (60 s), the step and the least.
-const SHRINK_FRAMES: u32 = 90;
+const SHRINK_FRAMES: u32 = 30;
 const GROW_FRAMES: u32 = 1800;
 const SHRINK_STEP: u64 = 100;
 const SHRINK_LEAST: u64 = 700;

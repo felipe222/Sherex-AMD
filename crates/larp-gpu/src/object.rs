@@ -160,7 +160,18 @@ pub(crate) fn release_boxed_held<T, G>(this: This, hold: impl FnOnce() -> G) -> 
     match refs.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_sub(1)) {
         Ok(1) => {
             let held = hold();
-            private_data().retain(|&(object, _), _| object != this as usize);
+            // Sherex AMD: only this object's entries, by range (O(log N) instead of O(N) retain).
+            {
+                let key = this as usize;
+                let mut map = private_data();
+                if !map.is_empty() {
+                    let ids: Vec<Iid> =
+                        map.range((key, [0u8; 16])..=(key, [0xffu8; 16])).map(|(k, _)| k.1).collect();
+                    for id in ids {
+                        map.remove(&(key, id));
+                    }
+                }
+            }
             // SAFETY: that was the last reference to a `Box<T>`.
             drop(unsafe { Box::from_raw(this.cast_mut().cast::<T>()) });
             drop(held);

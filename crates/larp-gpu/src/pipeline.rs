@@ -1268,6 +1268,14 @@ pub fn preparing() {
     make::PREPARING.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Sherex AMD 2.0.29: the shader preparation's pipeline checks (`larp_shader::emit::host::Host`) go
+/// through the driver compiler guard (`host::compiler_guard`, on an AMD host unless
+/// `LARP_COMPILER_GUARD=0`), as the game's own pipelines do: a fault of the driver's compiler on one
+/// program refuses that program and the preparation goes on.
+pub fn guard_prepared_pipelines() {
+    larp_shader::emit::host::set_pipeline_creator(host::compiler_guard::offline);
+}
+
 pub fn compile_slots(max: usize) -> usize {
     // Sherex AMD: an offline warm keeps to the host's own cap too (AMD's 8, the PC's memory).
     let headroom = make::avail_memory_headroom().map(|(commit, physical)| commit.min(physical));

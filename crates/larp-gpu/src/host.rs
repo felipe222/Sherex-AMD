@@ -783,6 +783,8 @@ fn sweep() {
     }
     crate::pipeline::save_lists_soon();
     crate::drivercache::start();
+    // Sherex AMD 2.0.38: the memory smoother, once a second (the releases below follow it).
+    crate::smoother::tick();
     crate::shadow::let_go_idle();
     crate::heaps::trim_idle_card_spare();
     crate::heaps::kinds_line();
@@ -1896,6 +1898,11 @@ type SelectedDevice = (ID3D12Device, IDXGIAdapter1, DXGI_ADAPTER_DESC1);
 /// Wine versions only provide EnumAdapters1, in display order. Prefer
 /// dedicated memory there, and keep a usable UMA device as a fallback.
 fn select_device(usage: HostUse) -> windows::core::Result<SelectedDevice> {
+    if usage == HostUse::Gameplay {
+        // Sherex AMD: load OptiScaler.asi (if requested by the launcher) before DXGI/D3D12
+        // initialization so its plugin host (MFGUnlocker.asi) hooks libxess_fg.dll cleanly.
+        crate::streamline::load_optiscaler();
+    }
     // SAFETY: each interface and descriptor is returned by this factory.
     let factory = unsafe { CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0))? };
     let preferred = factory.cast::<IDXGIFactory6>().ok();
@@ -1979,6 +1986,12 @@ fn checked_device(
             crate::aftermath::enable();
             crate::nvprofile::apply();
         });
+    } else if usage == HostUse::Gameplay {
+        // Sherex AMD 2.1.28: on an AMD (or Intel) card the MFG Unlocker the launcher asks for
+        // (`LARP_MFG_UNLOCKER`) runs XeSS frame generation beyond 2x (its "XeMFG standalone", which
+        // takes the swap chain over): loaded before the device, as on NVIDIA, so it is there before
+        // any swap chain is made.
+        crate::streamline::load_mfg_unlocker();
     }
     // SAFETY: a hardware adapter and feature buffers of the indicated sizes.
     unsafe {

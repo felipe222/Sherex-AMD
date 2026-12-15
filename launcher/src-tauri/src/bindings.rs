@@ -303,101 +303,13 @@ pub fn parse(text: &str) -> Result<Bindings> {
         if line.is_empty() {
             continue;
         }
-        let line_no = idx + 1;
-        let Some((lhs, rhs)) = line.split_once('=') else {
-            bail!("bindings.ini line {line_no}: expected Key = Value");
-        };
-        let key = lhs.trim();
-        let val = rhs.trim();
-        if key.eq_ignore_ascii_case("Enabled") {
-            let _ = parse_flag(val);
-            continue;
-        }
-        if key.eq_ignore_ascii_case("Sensitivity") {
-            let parsed: f32 = val
-                .parse()
-                .ok()
-                .filter(|v: &f32| v.is_finite() && *v > 0.0)
-                .with_context(|| format!("bindings.ini line {line_no}: invalid Sensitivity"))?;
-            b.sensitivity = parsed;
-            continue;
-        }
-        if key.eq_ignore_ascii_case("AimSensitivity") {
-            let parsed: f32 = val
-                .parse()
-                .ok()
-                .filter(|v: &f32| v.is_finite() && *v > 0.0)
-                .with_context(|| format!("bindings.ini line {line_no}: invalid AimSensitivity"))?;
-            b.aim_sensitivity = parsed;
-            continue;
-        }
-        if key.eq_ignore_ascii_case("NativeAim") {
-            b.native_aim = parse_flag(val)
-                .with_context(|| format!("bindings.ini line {line_no}: invalid NativeAim"))?;
-            continue;
-        }
-        if key.eq_ignore_ascii_case("InvertY") {
-            b.invert_y = parse_flag(val)
-                .with_context(|| format!("bindings.ini line {line_no}: invalid InvertY"))?;
-            continue;
-        }
-        if key.eq_ignore_ascii_case("MenuMouse") {
-            b.menu_mouse = parse_flag(val)
-                .with_context(|| format!("bindings.ini line {line_no}: invalid MenuMouse"))?;
-            continue;
-        }
-        if key.eq_ignore_ascii_case("Prompts") {
-            b.prompts = normalize_prompts(val)
-                .with_context(|| format!("bindings.ini line {line_no}: invalid Prompts"))?
-                .to_owned();
-            continue;
-        }
-        if key.eq_ignore_ascii_case("KeyboardDriving") {
-            b.keyboard_driving = parse_flag(val)
-                .with_context(|| format!("bindings.ini line {line_no}: invalid KeyboardDriving"))?;
-            continue;
-        }
-        if key.eq_ignore_ascii_case("VehicleAutoCenter") {
-            b.vehicle_auto_center = normalize_auto_center(val)
-                .with_context(|| format!("bindings.ini line {line_no}: invalid VehicleAutoCenter"))?
-                .to_owned();
-            continue;
-        }
-        if key.eq_ignore_ascii_case("NativeActions") {
-            b.native_actions = parse_flag(val)
-                .with_context(|| format!("bindings.ini line {line_no}: invalid NativeActions"))?;
-            continue;
-        }
-        if key.eq_ignore_ascii_case("WheelWeaponSwitch") {
-            b.wheel_weapon_switch = parse_flag(val)
-                .with_context(|| format!("bindings.ini line {line_no}: invalid WheelWeaponSwitch"))?;
-            continue;
-        }
-        if key.eq_ignore_ascii_case("SprintMode") {
-            b.sprint_mode = normalize_sprint_mode(val)
-                .with_context(|| format!("bindings.ini line {line_no}: invalid SprintMode"))?
-                .to_owned();
-            continue;
-        }
-        let Some(action) = canonical_action(key) else {
-            bail!("bindings.ini line {line_no}: unknown binding '{key}'");
-        };
-        seen_actions.insert(action);
-        let entry = b.keys.entry(action.to_owned()).or_default();
-        if is_unbound(val) {
-            entry.clear();
-            continue;
-        }
-        for part in val.split(',') {
-            if is_unbound(part) {
-                continue;
-            }
-            let norm = normalize_key(part)
-                .with_context(|| format!("bindings.ini line {line_no}: invalid key"))?;
-            if !entry.iter().any(|k| k.eq_ignore_ascii_case(&norm)) {
-                entry.push(norm);
-            }
-        }
+        // Sherex AMD 2.0.29: a line this launcher does not take (a section, a key another port or
+        // tool writes, a value it cannot read) is left alone, as the game itself leaves it
+        // (`larp_hle` mnk: "ignoring unknown key"), instead of refusing the whole file. The players'
+        // logs of 13-14/12 had `AutoPadLayout`, `Horn`, `AircraftGear`... in the bindings.ini of 74
+        // games; the controls tab then showed only the error, whose one way out was Reset, which put
+        // every key back to the default: "the keys go back by themselves".
+        let _ = parse_line(&mut b, &mut seen_actions, line, idx + 1);
     }
     // Backfill newly added native/vehicle/minigame action defaults when reading
     // an older bindings.ini that never specified them.
@@ -409,6 +321,133 @@ pub fn parse(text: &str) -> Result<Bindings> {
         }
     }
     Ok(b)
+}
+
+/// One `Key = Value` line of [`parse`] into `b`; an error leaves `b` as it was for that line (the
+/// caller skips it, [`kept_lines`] keeps it in the file).
+fn parse_line(
+    b: &mut Bindings,
+    seen: &mut std::collections::HashSet<&'static str>,
+    line: &str,
+    line_no: usize,
+) -> Result<()> {
+    let Some((lhs, rhs)) = line.split_once('=') else {
+        bail!("bindings.ini line {line_no}: expected Key = Value");
+    };
+    let key = lhs.trim();
+    let val = rhs.trim();
+    if key.eq_ignore_ascii_case("Enabled") {
+        let _ = parse_flag(val);
+        return Ok(());
+    }
+    if key.eq_ignore_ascii_case("Sensitivity") {
+        let parsed: f32 = val
+            .parse()
+            .ok()
+            .filter(|v: &f32| v.is_finite() && *v > 0.0)
+            .with_context(|| format!("bindings.ini line {line_no}: invalid Sensitivity"))?;
+        b.sensitivity = parsed;
+        return Ok(());
+    }
+    if key.eq_ignore_ascii_case("AimSensitivity") {
+        let parsed: f32 = val
+            .parse()
+            .ok()
+            .filter(|v: &f32| v.is_finite() && *v > 0.0)
+            .with_context(|| format!("bindings.ini line {line_no}: invalid AimSensitivity"))?;
+        b.aim_sensitivity = parsed;
+        return Ok(());
+    }
+    if key.eq_ignore_ascii_case("NativeAim") {
+        b.native_aim = parse_flag(val)
+            .with_context(|| format!("bindings.ini line {line_no}: invalid NativeAim"))?;
+        return Ok(());
+    }
+    if key.eq_ignore_ascii_case("InvertY") {
+        b.invert_y = parse_flag(val)
+            .with_context(|| format!("bindings.ini line {line_no}: invalid InvertY"))?;
+        return Ok(());
+    }
+    if key.eq_ignore_ascii_case("MenuMouse") {
+        b.menu_mouse = parse_flag(val)
+            .with_context(|| format!("bindings.ini line {line_no}: invalid MenuMouse"))?;
+        return Ok(());
+    }
+    if key.eq_ignore_ascii_case("Prompts") {
+        b.prompts = normalize_prompts(val)
+            .with_context(|| format!("bindings.ini line {line_no}: invalid Prompts"))?
+            .to_owned();
+        return Ok(());
+    }
+    if key.eq_ignore_ascii_case("KeyboardDriving") {
+        b.keyboard_driving = parse_flag(val)
+            .with_context(|| format!("bindings.ini line {line_no}: invalid KeyboardDriving"))?;
+        return Ok(());
+    }
+    if key.eq_ignore_ascii_case("VehicleAutoCenter") {
+        b.vehicle_auto_center = normalize_auto_center(val)
+            .with_context(|| format!("bindings.ini line {line_no}: invalid VehicleAutoCenter"))?
+            .to_owned();
+        return Ok(());
+    }
+    if key.eq_ignore_ascii_case("NativeActions") {
+        b.native_actions = parse_flag(val)
+            .with_context(|| format!("bindings.ini line {line_no}: invalid NativeActions"))?;
+        return Ok(());
+    }
+    if key.eq_ignore_ascii_case("WheelWeaponSwitch") {
+        b.wheel_weapon_switch = parse_flag(val)
+            .with_context(|| format!("bindings.ini line {line_no}: invalid WheelWeaponSwitch"))?;
+        return Ok(());
+    }
+    if key.eq_ignore_ascii_case("SprintMode") {
+        b.sprint_mode = normalize_sprint_mode(val)
+            .with_context(|| format!("bindings.ini line {line_no}: invalid SprintMode"))?
+            .to_owned();
+        return Ok(());
+    }
+    let Some(action) = canonical_action(key) else {
+        bail!("bindings.ini line {line_no}: unknown binding '{key}'");
+    };
+    seen.insert(action);
+    let entry = b.keys.entry(action.to_owned()).or_default();
+    if is_unbound(val) {
+        entry.clear();
+        return Ok(());
+    }
+    for part in val.split(',') {
+        if is_unbound(part) {
+            continue;
+        }
+        // Sherex AMD 2.0.29: a key name this launcher cannot read is skipped, the rest of the line kept.
+        let Ok(norm) = normalize_key(part) else {
+            continue;
+        };
+        if !entry.iter().any(|k| k.eq_ignore_ascii_case(&norm)) {
+            entry.push(norm);
+        }
+    }
+    Ok(())
+}
+
+/// Sherex AMD 2.0.29: the lines of a bindings.ini this launcher does not write back itself: the ones
+/// [`parse_line`] does not take, and `Enabled` (VODKA's own switch, which tools such as TrueKeys set
+/// and [`format_ini`] does not write). [`save`] keeps them at the end of the file as they were.
+fn kept_lines(text: &str) -> Vec<String> {
+    let mut scratch = Bindings::default();
+    let mut seen = std::collections::HashSet::new();
+    text.lines()
+        .enumerate()
+        .filter(|(idx, raw)| {
+            let line = raw.split('#').next().unwrap_or("").trim();
+            if line.is_empty() {
+                return false;
+            }
+            let enabled = line.split_once('=').is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case("Enabled"));
+            enabled || parse_line(&mut scratch, &mut seen, line, idx + 1).is_err()
+        })
+        .map(|(_, raw)| raw.trim_end().to_owned())
+        .collect()
 }
 
 pub fn validate_and_normalize(mut b: Bindings) -> Result<Bindings> {
@@ -550,7 +589,16 @@ pub fn load(path: &Path) -> Result<BindingsPayload> {
 
 pub fn save(path: &Path, bindings: Bindings) -> Result<BindingsPayload> {
     let clean = validate_and_normalize(bindings)?;
-    let ini = format_ini(&clean);
+    let mut ini = format_ini(&clean);
+    // Sherex AMD 2.0.29: what the file had that this launcher does not write stays in it.
+    let kept = fs::read_to_string(path).map(|t| kept_lines(&t)).unwrap_or_default();
+    if !kept.is_empty() {
+        ini.push_str("\n# Kept as they were: lines the Sherex launcher does not edit (another tool's, or a newer version's).\n");
+        for line in kept {
+            ini.push_str(&line);
+            ini.push('\n');
+        }
+    }
     settings::atomic_write(path, ini.as_bytes())?;
     Ok(BindingsPayload {
         path: path.to_owned(),
@@ -589,6 +637,34 @@ mod tests {
         assert!(parsed.keyboard_driving);
         assert_eq!(parsed.keys["Headlights"], vec!["H"]);
         assert_eq!(parsed.keys["Focus"], vec!["CapsLock", "Mouse4"]);
+    }
+
+    /// Sherex AMD 2.0.29: a bindings.ini with lines another port or tool wrote (the players' logs:
+    /// `AutoPadLayout`, `Horn`, `AircraftGear`...) is read as the game reads it, and saving keeps them.
+    #[test]
+    fn foreign_lines_are_skipped_on_read_and_kept_on_save() {
+        let text = "[Keyboard]\nEnabled = 0\nSensitivity = 0.2\nAutoPadLayout = 1\nHorn = E\nA = Enter, NotAKey\nSprint = Shift\n";
+        let parsed = parse(text).expect("a file with foreign lines still reads");
+        assert_eq!(parsed.sensitivity, 0.2);
+        assert_eq!(parsed.keys["A"], vec!["Enter"]);
+        assert_eq!(parsed.keys["Sprint"], vec!["Shift"]);
+        assert_eq!(kept_lines(text), vec!["[Keyboard]", "Enabled = 0", "AutoPadLayout = 1", "Horn = E"]);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bindings.ini");
+        std::fs::write(&path, text).unwrap();
+        let mut changed = parsed.clone();
+        changed.keys.insert("Sprint".to_owned(), vec!["Ctrl".to_owned()]);
+        save(&path, changed).expect("saves");
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains("Sprint = Ctrl"));
+        for line in ["Enabled = 0", "AutoPadLayout = 1", "Horn = E"] {
+            assert!(written.contains(line), "{line} kept");
+        }
+        // Saving again does not repeat them.
+        save(&path, parse(&written).unwrap()).expect("saves again");
+        let again = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(again.matches("AutoPadLayout = 1").count(), 1);
+        assert_eq!(parse(&again).unwrap().keys["Sprint"], vec!["Ctrl"]);
     }
 
     #[test]

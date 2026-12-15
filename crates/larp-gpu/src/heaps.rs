@@ -619,14 +619,21 @@ fn release(kind: Kind, released: Option<Heap>) {
 }
 
 fn spare_idle(empty_since: Option<u64>, now: u64) -> bool {
-    empty_since.is_some_and(|since| now.saturating_sub(since) >= SPARE_IDLE_MS)
+    // Sherex AMD 2.0.32: in a long session the smoother shortens the wait
+    // (`crate::smoother`); it never lengthens it.
+    let idle_ms = crate::smoother::idle_ms(SPARE_IDLE_MS);
+    empty_since.is_some_and(|since| now.saturating_sub(since) >= idle_ms)
 }
 
 /// Releases a cold, fully empty DEFAULT heap under local memory pressure.
 /// The pool lock covers the age check and removal, so a racing allocation
 /// either gets the heap and clears its age or searches for another one.
 pub(crate) fn trim_idle_card_spare() {
-    if !crate::cardmem::tight_budget() || !crate::cardmem::figures().is_some_and(|f| f.used >= f.target()) {
+    // Sherex AMD 2.0.32: a long session lets its empty card heaps go one at a
+    // time, and only while the card is not comfortable, instead of waiting for
+    // the card to be past its target *and* the budget tight (`crate::smoother`).
+    let smooth = crate::smoother::smoothing() && !crate::smoother::roomy();
+    if !smooth && (!crate::cardmem::tight_budget() || !crate::cardmem::figures().is_some_and(|f| f.used >= f.target())) {
         return;
     }
     let now = crate::host::now_ms();

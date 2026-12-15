@@ -44,7 +44,7 @@
 //! indexed heaps keep what their first use copied.
 
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 use windows::Win32::Graphics::Direct3D12::{D3D12_CPU_PAGE_PROPERTY_WRITE_BACK, D3D12_HEAP_DESC, D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS, D3D12_HEAP_PROPERTIES, D3D12_HEAP_TYPE_CUSTOM, D3D12_MEMORY_POOL_L0, D3D12_RESOURCE_DESC, D3D12_RESOURCE_DIMENSION_BUFFER, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON, D3D12_TEXTURE_LAYOUT_ROW_MAJOR, ID3D12Heap, ID3D12Resource};
@@ -122,6 +122,10 @@ pub(crate) struct Shadow {
     /// The frame a title buffer's copy was last asked for in (for the
     /// count of small copies asked for per frame, [`SMALL`]).
     seen: AtomicU64,
+    /// Sherex AMD 2.0.32: how many sweeps have found this copy asked for less
+    /// than [`crate::smoother::SMOOTH_MS`] ago, out of the [`crate::smoother`]
+    /// smooth path.
+    smooth_asks: AtomicU32,
     /// A window of title memory outside buffers, not a title buffer's copy.
     window: bool,
     /// `buffer` is in the card's memory and `data` maps it there
@@ -2058,15 +2062,27 @@ pub(crate) fn let_go_idle() {
             return;
         }
         let idle_ms = crate::host::ram_idle_ms(available);
+        // Sherex AMD 2.0.32: the smooth path lets long sessions release idle copies continuously
+        // instead of waiting for a one-off window.
+        let smooth = crate::smoother::smoothing();
         let idle: Vec<(u64, u64)> = map
             .iter()
             .filter(|(_, s)| {
                 // A window of memory the GPU owns holds its bytes alone:
                 // kept.
-                !s.owned
-                    && Arc::strong_count(s) == 1
-                    && crate::host::long_ago(s.used.load(Ordering::Relaxed), idle_ms, IDLE_FRAMES)
-                    && crate::host::references(&s.buffer) == 1
+                if s.owned || Arc::strong_count(s) != 1 || crate::host::references(&s.buffer) != 1 {
+                    return false;
+                }
+                let used = s.used.load(Ordering::Relaxed);
+                if crate::host::long_ago(used, idle_ms, IDLE_FRAMES) {
+                    return true;
+                }
+                if !smooth || !crate::host::long_ago(used, crate::smoother::SMOOTH_MS, 0) {
+                    s.smooth_asks.store(0, Ordering::Relaxed);
+                    return false;
+                }
+                let asks = s.smooth_asks.fetch_add(1, Ordering::Relaxed).saturating_add(1);
+                crate::smoother::let_go(crate::smoother::share(asks))
             })
             .map(|(key, _)| *key)
             .collect();
@@ -2347,6 +2363,7 @@ impl Shadow {
             },
             card: None,
             seen: AtomicU64::new(u64::MAX),
+            smooth_asks: AtomicU32::new(0),
             window: false,
             mapped: false,
             owned: false,

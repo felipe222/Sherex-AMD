@@ -295,19 +295,29 @@ fn held() -> bool {
     static START_MS: AtomicU64 = AtomicU64::new(0);
     static LAST: AtomicU64 = AtomicU64::new(u64::MAX);
     static LAST_MS: AtomicU64 = AtomicU64::new(0);
+    static DISPATCH_FRAME: AtomicU64 = AtomicU64::new(u64::MAX);
+    static DISPATCH_IN_FRAME: AtomicU64 = AtomicU64::new(0);
     static BASE: OnceLock<std::time::Instant> = OnceLock::new();
     let now = crate::frame::current();
     let ms = BASE.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64;
     let last = LAST.swap(now, Ordering::Relaxed);
     let last_ms = LAST_MS.swap(ms, Ordering::Relaxed);
-    if last == u64::MAX || (now > last.saturating_add(HOLD_GAP) && ms.saturating_sub(last_ms) >= HOLD_GAP_MS) {
+    if last == u64::MAX || (now > last.saturating_add(rearm_gap()) && ms.saturating_sub(last_ms) >= HOLD_GAP_MS) {
         START.store(now, Ordering::Relaxed);
         START_MS.store(ms, Ordering::Relaxed);
     }
-    hold_left(
+    let dispatch_idx = if DISPATCH_FRAME.swap(now, Ordering::Relaxed) == now {
+        DISPATCH_IN_FRAME.fetch_add(1, Ordering::Relaxed)
+    } else {
+        DISPATCH_IN_FRAME.store(1, Ordering::Relaxed);
+        0
+    };
+    hold_drop(
         frames,
         now.saturating_sub(START.load(Ordering::Relaxed)),
         ms.saturating_sub(START_MS.load(Ordering::Relaxed)),
+        hold_ease(),
+        dispatch_idx,
     )
 }
 
@@ -316,8 +326,56 @@ fn hold_left(frames: u64, frames_in: u64, ms_in: u64) -> bool {
     frames_in < frames && (frames_in < frames.min(HOLD_LEAST) || ms_in < frames.saturating_mul(1000) / 30)
 }
 
+/// Sherex AMD 2.0.50: whether a dispatch during the hold is dropped. In the last `ease` frames
+/// of the hold (`LARP_RT_EASE`, default 4; 0 disables easing), tracing ramps in gradually instead
+/// of switching from 0% to 100% on one frame (avoiding black glass / blown-out lights on release).
+fn hold_drop(frames: u64, frames_in: u64, ms_in: u64, ease: u64, dispatch_in_frame: u64) -> bool {
+    if !hold_left(frames, frames_in, ms_in) {
+        return false;
+    }
+    if ease == 0 {
+        return true;
+    }
+    let remaining = frames.saturating_sub(frames_in);
+    if remaining > ease {
+        return true;
+    }
+    let step = ease + 1 - remaining; // 1..=ease
+    let denom = ease + 1;
+    (dispatch_in_frame % denom) >= step
+}
+
 /// Frames without a dispatch that traces after which [`held`] holds the next ones back again.
 const HOLD_GAP: u64 = 30;
+
+/// Sherex AMD 2.0.38: frames without tracing after which the hold re-arms
+/// (`LARP_RT_HOLD_REARM_FRAMES`, default 120). At 30 a loading screen re-armed it and brought
+/// the world back with tracing dropped (black glass / blown-out lights).
+fn rearm_gap() -> u64 {
+    static GAP: OnceLock<u64> = OnceLock::new();
+    *GAP.get_or_init(|| {
+        let n = std::env::var("LARP_RT_HOLD_REARM_FRAMES")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .unwrap_or(HOLD_GAP.max(120));
+        tracing::info!(frames = n, "host ray tracing: frames without tracing that re-arm the hold");
+        n
+    })
+}
+
+/// Sherex AMD 2.0.50: trailing frames of the RT hold over which tracing eases back in
+/// (`LARP_RT_EASE`, default 4; 0 = instant release).
+fn hold_ease() -> u64 {
+    static EASE: OnceLock<u64> = OnceLock::new();
+    *EASE.get_or_init(|| {
+        let n = std::env::var("LARP_RT_EASE")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .unwrap_or(4);
+        tracing::info!(frames = n, "host ray tracing: trailing hold frames easing tracing back in (LARP_RT_EASE)");
+        n
+    })
+}
 
 /// Sherex AMD: and the time without, so a few slow frames (a menu, a cut) do not re-arm it.
 const HOLD_GAP_MS: u64 = 3000;
@@ -327,7 +385,7 @@ const HOLD_LEAST: u64 = 60;
 
 #[cfg(test)]
 mod hold_tests {
-    use super::hold_left;
+    use super::{hold_drop, hold_left};
 
     #[test]
     fn the_hold_ends_by_frames_or_by_time() {
@@ -344,6 +402,25 @@ mod hold_tests {
         // A short hold is all frames.
         assert!(hold_left(40, 39, 60_000));
         assert!(!hold_left(40, 40, 0));
+    }
+
+    #[test]
+    fn the_hold_eases_out_on_last_frames() {
+        // Before the ease window (remaining > 4): all dropped.
+        for i in 0..5 {
+            assert!(hold_drop(60, 55, 1_000, 4, i));
+        }
+        // Remaining 4 (step 1/5): dispatch 0 runs, 1..4 dropped.
+        assert!(!hold_drop(60, 56, 1_000, 4, 0));
+        assert!(hold_drop(60, 56, 1_000, 4, 1));
+        // Remaining 1 (step 4/5): dispatches 0..3 run, 4 dropped.
+        for i in 0..4 {
+            assert!(!hold_drop(60, 59, 1_000, 4, i));
+        }
+        assert!(hold_drop(60, 59, 1_000, 4, 4));
+        // Ease = 0: instant release (all dropped until 60).
+        assert!(hold_drop(60, 59, 1_000, 0, 0));
+        assert!(!hold_drop(60, 60, 1_000, 0, 0));
     }
 }
 

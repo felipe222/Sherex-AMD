@@ -573,17 +573,29 @@ pub fn screen_effect_kept(effect: ScreenEffect) -> bool {
 // player's own choices are never raised past and never written: settings.ini stays as the menu
 // left it. `LARP_DETAIL_GOVERNOR=1` (the launcher's "Ajuste automático de detalhe").
 
-const GOVERNOR_MARGIN: u64 = 384 << 20;
+const GOVERNOR_MARGIN: u64 = 512 << 20;
+/// Sherex AMD 2.0.28: when this close to the system's budget, step down on every report (~5 s)
+/// instead of waiting [`GOVERNOR_HOT`] reports, so texture reduction catches spikes before Windows
+/// evicts VRAM to RAM.
+const GOVERNOR_URGENT_MARGIN: u64 = 192 << 20;
 const GOVERNOR_ROOM: u64 = 1024 << 20;
 const GOVERNOR_HOT: u8 = 2;
 const GOVERNOR_CALM: u8 = 6;
 /// Each step's object detail distance (None: the player's) and streamed textures' levels down;
-/// the last two in a scene alone ([`governor_scene`]).
-const GOVERNOR_STEPS: [(Option<&str>, u32); 6] =
-    [(None, 0), (Some("0.75"), 0), (Some("0.5"), 0), (Some("0.5"), 1), (Some("0.25"), 1), (Some("0.25"), 2)];
+/// step 4 allows textures 2 levels down during gameplay while keeping lod_scale at 0.5; the last
+/// two steps (`lod_scale 0.25`) are for cutscenes alone ([`governor_scene`]).
+const GOVERNOR_STEPS: [(Option<&str>, u32); 7] = [
+    (None, 0),
+    (Some("0.75"), 0),
+    (Some("0.5"), 0),
+    (Some("0.5"), 1),
+    (Some("0.5"), 2),
+    (Some("0.25"), 1),
+    (Some("0.25"), 2),
+];
 /// The lowest step out of a scene, and the step a scene starts at with the card near its budget.
-const GOVERNOR_GAME_MOST: usize = 3;
-const GOVERNOR_SCENE_START: usize = 5;
+const GOVERNOR_GAME_MOST: usize = 4;
+const GOVERNOR_SCENE_START: usize = 6;
 /// In a scene, the card counts as near its budget this far under it (a scene loads its set in a
 /// few seconds; the 13/12 test 53 reached 7.56 GB on a 7.02 GB budget in a 33 s cutscene, at
 /// step 3, the RT at 1.3 GB).
@@ -629,9 +641,10 @@ fn governor_on() -> bool {
     })
 }
 
-/// Sherex AMD 1.17: the governor's next step from `step`, with the card `near` its budget or with
-/// `room`, and the reports in a row of each (`hot`, `calm`, updated).
-fn governor_next(step: usize, hot: &mut u8, calm: &mut u8, near: bool, room: bool, scene: bool) -> usize {
+/// Sherex AMD 1.17: the governor's next step from `step`, with the card `near` its budget,
+/// `urgent` (right at the budget cliff, stepping every report), or with `room`, and the reports in
+/// a row of each (`hot`, `calm`, updated).
+fn governor_next(step: usize, hot: &mut u8, calm: &mut u8, near: bool, urgent: bool, room: bool, scene: bool) -> usize {
     // Out of a scene, its own steps go at once.
     if !scene && step > GOVERNOR_GAME_MOST {
         *hot = 0;
@@ -639,11 +652,11 @@ fn governor_next(step: usize, hot: &mut u8, calm: &mut u8, near: bool, room: boo
         return GOVERNOR_GAME_MOST;
     }
     let most = if scene { GOVERNOR_STEPS.len() - 1 } else { GOVERNOR_GAME_MOST };
-    if near {
+    if near || urgent {
         *calm = 0;
         *hot = hot.saturating_add(1);
-        // In a scene a step a report: its loads come at once.
-        if (*hot >= GOVERNOR_HOT || scene) && step < most {
+        // In a scene or right at the budget cliff, step every report: loads come fast.
+        if (*hot >= GOVERNOR_HOT || scene || urgent) && step < most {
             *hot = 0;
             return step + 1;
         }
@@ -673,11 +686,12 @@ fn governor_tick() {
     let scene = GOVERNOR_IN_SCENE.load(Ordering::Acquire);
     let margin = if scene { GOVERNOR_SCENE_MARGIN } else { GOVERNOR_MARGIN };
     let near = used.saturating_add(margin) > system;
+    let urgent = !scene && used.saturating_add(GOVERNOR_URGENT_MARGIN) > system;
     let room = used.saturating_add(GOVERNOR_ROOM) < system;
     let step = {
         let mut g = GOVERNOR.lock().unwrap_or_else(|e| e.into_inner());
         let (step, hot, calm) = &mut *g;
-        let next = governor_next(*step, hot, calm, near, room, scene);
+        let next = governor_next(*step, hot, calm, near, urgent, room, scene);
         if next == *step {
             return;
         }
@@ -1361,29 +1375,32 @@ mod tests {
     #[test]
     fn the_detail_governor_steps_down_near_the_budget_and_back_with_room() {
         let (mut hot, mut calm) = (0, 0);
-        assert_eq!(governor_next(0, &mut hot, &mut calm, true, false, false), 0);
-        assert_eq!(governor_next(0, &mut hot, &mut calm, true, false, false), 1);
-        assert_eq!(governor_next(1, &mut hot, &mut calm, false, false, false), 1, "between: hold");
+        assert_eq!(governor_next(0, &mut hot, &mut calm, true, false, false, false), 0);
+        assert_eq!(governor_next(0, &mut hot, &mut calm, true, false, false, false), 1);
+        assert_eq!(governor_next(1, &mut hot, &mut calm, false, false, false, false), 1, "between: hold");
+        // Urgent (right at the budget cliff): steps down on every report up to GOVERNOR_GAME_MOST (textures -2).
+        assert_eq!(governor_next(3, &mut hot, &mut calm, true, true, false, false), 4);
+        assert_eq!(GOVERNOR_STEPS[GOVERNOR_GAME_MOST], (Some("0.5"), 2));
         for _ in 0..GOVERNOR_HOT * 3 {
-            let s = governor_next(3, &mut hot, &mut calm, true, false, false);
+            let s = governor_next(GOVERNOR_GAME_MOST, &mut hot, &mut calm, true, true, false, false);
             assert_eq!(s, GOVERNOR_GAME_MOST, "out of a scene never past the game's last step");
         }
-        let mut step = 3;
+        let mut step = GOVERNOR_GAME_MOST;
         for _ in 0..GOVERNOR_CALM - 1 {
-            step = governor_next(step, &mut hot, &mut calm, false, true, false);
+            step = governor_next(step, &mut hot, &mut calm, false, false, true, false);
         }
-        assert_eq!(step, 3);
-        assert_eq!(governor_next(step, &mut hot, &mut calm, false, true, false), 2);
+        assert_eq!(step, GOVERNOR_GAME_MOST);
+        assert_eq!(governor_next(step, &mut hot, &mut calm, false, false, true, false), GOVERNOR_GAME_MOST - 1);
         assert_eq!(GOVERNOR_STEPS[0], (None, 0), "step 0 is the player's own");
         // In a scene: a step a report near the budget, to the scene's last, never back up.
         let (mut hot, mut calm) = (0, 0);
-        assert_eq!(governor_next(4, &mut hot, &mut calm, true, false, true), 5);
-        assert_eq!(governor_next(5, &mut hot, &mut calm, true, false, true), 5);
+        assert_eq!(governor_next(5, &mut hot, &mut calm, true, false, false, true), 6);
+        assert_eq!(governor_next(6, &mut hot, &mut calm, true, false, false, true), 6);
         for _ in 0..GOVERNOR_CALM * 2 {
-            assert_eq!(governor_next(5, &mut hot, &mut calm, false, true, true), 5);
+            assert_eq!(governor_next(6, &mut hot, &mut calm, false, false, true, true), 6);
         }
         // The scene over: back to the game's last step at once.
-        assert_eq!(governor_next(5, &mut hot, &mut calm, false, false, false), GOVERNOR_GAME_MOST);
+        assert_eq!(governor_next(6, &mut hot, &mut calm, false, false, false, false), GOVERNOR_GAME_MOST);
     }
 
     #[test]

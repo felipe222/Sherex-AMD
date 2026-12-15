@@ -185,6 +185,157 @@ fn resolve_mfg_unlocker(
 
 /// The MFG Unlocker's overlay settings, beside the working directory.
 const MFG_UI_INI: &str = "RTX40MFG-UI.ini";
+/// The MFG Unlocker's runtime configuration JSON, beside the working directory.
+const MFG_CONFIG_JSON: &str = "RTXMFG-Universal.json";
+/// Win32 `VK_NONAME` (0xFC = 252): accepted by MFGUnlocker's `[Overlay] ToggleKey` range check
+/// (`0x08..=0xFE`, rejecting `0` and modifier/Win/Esc keys) while never produced by any physical
+/// keyboard — frees `Backspace` (the default `8`) for the game and keeps the overlay closed.
+const MFG_NO_TOGGLE_KEY: &str = "252";
+
+/// Updates (or inserts) a `key=value` entry in `section_name` (case-insensitive, e.g. `[Overlay]`)
+/// of an INI file, preserving all other lines and sections.
+fn ini_set(text: &str, section_name: &str, key_name: &str, value: &str) -> String {
+    let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+    let target_section = section_name.to_ascii_lowercase();
+    let mut section = String::new();
+    let mut section_end = None;
+    for (i, line) in lines.iter_mut().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') {
+            section = trimmed.to_ascii_lowercase();
+            continue;
+        }
+        if section == target_section {
+            section_end = Some(i + 1);
+            if let Some((key, _)) = trimmed.split_once('=') {
+                if key.trim().eq_ignore_ascii_case(key_name) {
+                    *line = format!("{key_name}={value}");
+                    return lines.join("\r\n") + "\r\n";
+                }
+            }
+        }
+    }
+    match section_end.or_else(|| {
+        lines
+            .iter()
+            .position(|l| l.trim().eq_ignore_ascii_case(section_name))
+            .map(|i| i + 1)
+    }) {
+        Some(at) => lines.insert(at, format!("{key_name}={value}")),
+        None => {
+            if lines.last().is_some_and(|l| !l.trim().is_empty()) {
+                lines.push(String::new());
+            }
+            lines.push(section_name.to_owned());
+            lines.push(format!("{key_name}={value}"));
+        }
+    }
+    lines.join("\r\n") + "\r\n"
+}
+
+/// Prepares `RTX40MFG-UI.ini` for launcher-managed XeMFG: never auto-opens the first-launch menu,
+/// disables the `Backspace` hotkey (`ToggleKey=252`), and keeps `ProxyBackBuffers=1`.
+fn mfg_ui_ini_for_xemfg(text: &str) -> String {
+    let out = ini_set(text, "[Overlay]", "FirstLaunchMenuShown", "1");
+    let out = ini_set(&out, "[Overlay]", "ToggleKey", MFG_NO_TOGGLE_KEY);
+    ini_set(&out, "[XeMFG]", "ProxyBackBuffers", "1")
+}
+
+/// Prepares `RTXMFG-Universal.json` for launcher-managed XeMFG with the chosen multiplier (`2..=6`),
+/// preserving unrelated keys if an existing valid JSON object is present.
+/// When `standalone` is `false` (OptiScaler SDK route), `xemfgStandalone` is kept `0` so MFGUnlocker
+/// unlocks Intel's `libxess_fg.dll` directly for the engine's native XeFG swap chain.
+fn mfg_universal_json_for_xemfg(existing: &str, frames: u32, standalone: bool) -> String {
+    let frames = frames.clamp(2, 6);
+    let standalone_flag = u32::from(standalone);
+    let mut map = serde_json::from_str::<serde_json::Value>(existing)
+        .ok()
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_else(|| {
+            serde_json::json!({
+                "followGame": true,
+                "mode": "follow",
+                "multiplier": 2,
+                "dynamicTargetFrameRate": 0,
+                "dlssgPreset": 0,
+                "dlssgDefaults": 1,
+                "vsyncMode": 0,
+                "reflexFrameLimitFps": 0,
+                "generatedOnlyDebug": false,
+                "intervalLogging": false,
+                "version": 13,
+                "xemfgStandalone": standalone_flag,
+                "xemfgFrames": frames,
+                "xemfgDynamic": 0,
+                "xemfgTargetFps": 0,
+                "xemfgRounding": 1,
+                "xemfgAllow1x": 1,
+                "xemfgTargetAsCap": 0
+            })
+            .as_object()
+            .unwrap()
+            .clone()
+        });
+    map.insert("version".into(), serde_json::json!(13));
+    map.insert("xemfgStandalone".into(), serde_json::json!(standalone_flag));
+    map.insert("xemfgFrames".into(), serde_json::json!(frames));
+    map.insert("xemfgDynamic".into(), serde_json::json!(0));
+    map.insert("xemfgTargetFps".into(), serde_json::json!(0));
+    serde_json::Value::Object(map).to_string()
+}
+
+/// Minimal zero-overhead `OptiScaler.ini` that runs OptiScaler purely as an ASI plugin host for
+/// `MFGUnlocker.asi` while sharing the engine's `xess\libxess_fg.dll` and `xess\libxell.dll`.
+/// Keeps DXGI spoofing, upscaler hijacking, ImGui overlay, and all hotkeys disabled so FSR 4.1.2,
+/// native XeFG HUD-less inputs, and Backspace remain untouched.
+fn optiscaler_ini_for_xemfg(xess_dir: &Path) -> String {
+    let fg_path = xess_dir.join("libxess_fg.dll");
+    let ll_path = xess_dir.join("libxell.dll");
+    format!(
+        "[FrameGen]\r\n\
+         Enabled=false\r\n\
+         FGInput=nofg\r\n\
+         FGOutput=nofg\r\n\
+         \r\n\
+         [Inputs]\r\n\
+         EnableDlssInputs=false\r\n\
+         EnableXeSSInputs=false\r\n\
+         EnableFsr2Inputs=false\r\n\
+         EnableFsr3Inputs=false\r\n\
+         EnableFfxInputs=false\r\n\
+         \r\n\
+         [Libraries]\r\n\
+         XeFGPath={}\r\n\
+         XeLLPath={}\r\n\
+         \r\n\
+         [Menu]\r\n\
+         OverlayMenu=false\r\n\
+         DisableSplash=true\r\n\
+         ShowFps=false\r\n\
+         ShortcutKey=-1\r\n\
+         FpsShortcutKey=-1\r\n\
+         FpsCycleShortcutKey=-1\r\n\
+         FGShortcutKey=-1\r\n\
+         \r\n\
+         [Spoofing]\r\n\
+         Dxgi=false\r\n\
+         DxgiFactoryWrapping=false\r\n\
+         StreamlineSpoofing=false\r\n\
+         \r\n\
+         [Plugins]\r\n\
+         LoadAsiPlugins=true\r\n\
+         \r\n\
+         [fakenvapi]\r\n\
+         UseFakenvapi=false\r\n\
+         \r\n\
+         [Log]\r\n\
+         LogToFile=true\r\n\
+         LogLevel=2\r\n\
+         SingleFile=true\r\n",
+        fg_path.display(),
+        ll_path.display(),
+    )
+}
 
 /// `text` (an `RTX40MFG-UI.ini`) with `[Overlay] FirstLaunchMenuShown=1`, so
 /// the unlocker does not open its menu over the game on the first start, or
@@ -225,7 +376,34 @@ fn mfg_menu_marked_seen(text: &str) -> Option<String> {
     Some(lines.join("\r\n") + "\r\n")
 }
 
+/// Pulso (the 2.2.28 look) is the launcher's own: the game's HUD knows the five presets of the
+/// engine, so it gets Paper with Pulso's black-and-white colours.
+const PULSO_HUD: [(&str, &str); 14] = [
+    ("bg", "#ffffff"),
+    ("bg-elevated", "#ffffff"),
+    ("surface", "#f1f1f1"),
+    ("surface-hover", "#e5e5e5"),
+    ("border", "#171717"),
+    ("border-strong", "#000000"),
+    ("fg", "#111111"),
+    ("fg-muted", "#424242"),
+    ("fg-subtle", "#626262"),
+    ("accent", "#171717"),
+    ("accent-fg", "#ffffff"),
+    ("ok", "#222222"),
+    ("warn", "#555555"),
+    ("danger", "#901d28"),
+];
+
 fn overlay_theme_env(theme: &config::Theme) -> String {
+    if theme.preset == "pulso" {
+        let mut parts = vec!["paper".to_owned()];
+        for (key, value) in PULSO_HUD {
+            let value = theme.colors.get(key).map_or(value, String::as_str);
+            parts.push(format!("{key}={value}"));
+        }
+        return parts.join(";");
+    }
     let mut parts = Vec::with_capacity(1 + theme.colors.len());
     parts.push(theme.preset.clone());
     for (key, value) in &theme.colors {
@@ -343,6 +521,7 @@ const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_MNK_BINDINGS",
     "LARP_OVERLAY_THEME",
     "LARP_XESS_FG",
+    "LARP_OPTISCALER",
     "LARP_MFG_UNLOCKER",
     "LARP_DLSS_PRESET",
     "LARP_DLSS_INT8",
@@ -397,6 +576,7 @@ const SHEREX_LARP_ENV_KEYS: &[&str] = &[
     "LARP_DSTORAGE_RAM_MB",
     "LARP_VRAM_RESERVE_PCT",
     "LARP_AUTO_TEXTURES",
+    "LARP_MOUSE_RAW_THREAD",
 ];
 
 /// A `LARP_*` variable (its name in upper case) the launcher owns: cleared before each launch
@@ -550,10 +730,75 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     } else {
         None
     };
-    if let Some(mult) = xess_fg_mult {
+    // Sherex AMD: on a card without Streamline (AMD), "MFG Unlocker" unlocks Intel's libxess_fg.dll
+    // up to 6x via OptiScaler v10's plugin host (`optiscaler\OptiScaler.asi` loading
+    // `OptiScaler\plugins\MFGUnlocker.asi`), while vodka.exe's own native XeFG drives the unlocked
+    // swap chain with exact HUD-less color, depth, motion vectors, and camera. Configured straight
+    // from the launcher with no in-game menu and `ToggleKey=252` (`VK_NONAME`) so Backspace stays free.
+    let xemfg = kind == Kind::Play && launch.use_mfg_unlocker && streamline_dir.is_none();
+    let mfg_dll = root.join("mfg").join("MFGUnlocker.dll");
+    let optiscaler_dir = root.join("optiscaler");
+    let optiscaler_asi = optiscaler_dir.join("OptiScaler.asi");
+    if xemfg && optiscaler_asi.is_file() && mfg_dll.is_file() {
+        let frames = launch.xemfg_frames.clamp(2, 6);
+        let plugins_dir = optiscaler_dir.join("OptiScaler").join("plugins");
+        if fs::create_dir_all(&plugins_dir).is_ok() {
+            let plugin_dst = plugins_dir.join("MFGUnlocker.asi");
+            if fs::metadata(&plugin_dst).map(|m| m.len()).ok() != fs::metadata(&mfg_dll).map(|m| m.len()).ok() {
+                if let Err(error) = fs::copy(&mfg_dll, &plugin_dst) {
+                    eprintln!("XeMFG: MFGUnlocker.asi not copied to {}: {error}", plugins_dir.display());
+                }
+            }
+        }
+        let opti_ini = optiscaler_dir.join("OptiScaler.ini");
+        if let Err(error) = fs::write(&opti_ini, optiscaler_ini_for_xemfg(&xess_dir)) {
+            eprintln!("XeMFG: could not write {}: {error}", opti_ini.display());
+        }
+        let cfg_path = root.join(MFG_CONFIG_JSON);
+        let existing_cfg = fs::read_to_string(&cfg_path).unwrap_or_default();
+        let next_cfg = mfg_universal_json_for_xemfg(&existing_cfg, frames, false);
+        if let Err(error) = fs::write(&cfg_path, next_cfg) {
+            eprintln!("XeMFG: could not write {}: {error}", cfg_path.display());
+        }
+        let ini_path = root.join(MFG_UI_INI);
+        let existing_ini = fs::read_to_string(&ini_path).unwrap_or_default();
+        let next_ini = mfg_ui_ini_for_xemfg(&existing_ini);
+        if let Err(error) = fs::write(&ini_path, next_ini) {
+            eprintln!("XeMFG: could not write {}: {error}", ini_path.display());
+        }
+        child.env("LARP_OPTISCALER", &optiscaler_asi);
+        child.env("LARP_XESS_FG", frames.to_string());
+    } else if xemfg && mfg_dll.is_file() {
+        child.env("LARP_FRAME_GENERATION", "off");
+        child.env("LARP_MFG_UNLOCKER", &mfg_dll);
+        for dir in [root.join("mfg").join("RTXMFG-XeSS"), root.join("RTXMFG-XeSS")] {
+            if fs::create_dir_all(&dir).is_ok() {
+                for name in ["libxess_fg.dll", "libxell.dll"] {
+                    let (from, to) = (xess_dir.join(name), dir.join(name));
+                    if from.is_file() && fs::metadata(&to).map(|m| m.len()).ok() != fs::metadata(&from).map(|m| m.len()).ok() {
+                        if let Err(error) = fs::copy(&from, &to) {
+                            eprintln!("XeMFG: {} not copied to {}: {error}", name, dir.display());
+                        }
+                    }
+                }
+            }
+        }
+        let cfg_path = root.join(MFG_CONFIG_JSON);
+        let existing_cfg = fs::read_to_string(&cfg_path).unwrap_or_default();
+        let next_cfg = mfg_universal_json_for_xemfg(&existing_cfg, launch.xemfg_frames, true);
+        if let Err(error) = fs::write(&cfg_path, next_cfg) {
+            eprintln!("XeMFG: could not write {}: {error}", cfg_path.display());
+        }
+        let ini_path = root.join(MFG_UI_INI);
+        let existing_ini = fs::read_to_string(&ini_path).unwrap_or_default();
+        let next_ini = mfg_ui_ini_for_xemfg(&existing_ini);
+        if let Err(error) = fs::write(&ini_path, next_ini) {
+            eprintln!("XeMFG: could not write {}: {error}", ini_path.display());
+        }
+    } else if kind == Kind::Play && let Some(mult) = xess_fg_mult {
         child.env("LARP_XESS_FG", mult);
-    } else if let Some(mfg) =
-        resolve_mfg_unlocker(root, &paths.game_dir, launch, streamline_dir.is_some())?
+    } else if kind == Kind::Play
+        && let Some(mfg) = resolve_mfg_unlocker(root, &paths.game_dir, launch, streamline_dir.is_some())?
     {
         child.env("LARP_MFG_UNLOCKER", mfg);
         // VODKA already configures the unlocker: keep its first-launch menu closed.
@@ -1250,6 +1495,20 @@ impl Runner {
         config.validate()?;
         let root = runtime_dir(&config.paths.larp_exe)?;
         let mut first = prepare_command(&config, &root, kind)?;
+        // Sherex AMD 2.0.29: TrueKeys in the game folder while its option is on, out while off. On,
+        // the engine's own keyboard and mouse, its raw-input thread (TrueKeys reads the raw mouse at
+        // the game's window) and its prompt icons (TrueKeys puts keycaps in) stay off. A failure is
+        // said in the session's log and the game starts with the engine's own.
+        let truekeys = (kind == Kind::Play).then(|| {
+            let done = crate::truekeys::sync(&config.paths.game_dir, &root, crate::config::GAME_EXE, config.launch.true_keys);
+            if config.launch.true_keys && done.is_ok() {
+                first.env("LARP_MNK", "0").env("LARP_MOUSE_RAW_THREAD", "0").env("LARP_PROMPTS", "xbox");
+            }
+            match done {
+                Ok(what) => format!("TrueKeys: {what}"),
+                Err(why) => format!("TrueKeys: not installed: {why:#}"),
+            }
+        });
         // Sherex AMD: the settings menu over the game (F10) speaks the launcher's language.
         if let Some(lang) = lang.and_then(menu_lang) {
             first.env("LARP_MENU_LANG", lang);
@@ -1302,6 +1561,9 @@ impl Runner {
                 kind.label(),
                 config.paths.larp_exe.display()
             ));
+            if let Some(line) = truekeys {
+                output.note(line);
+            }
             let result = runner.run(first, &config, &root, &mut output);
             let mut active = runner.active.lock().unwrap();
             if kind == Kind::Shaders
@@ -1873,6 +2135,44 @@ mod tests {
             mfg_menu_marked_seen("[Diagnostics]\nLogging=0").unwrap(),
             "[Diagnostics]\r\nLogging=0\r\n\r\n[Overlay]\r\nFirstLaunchMenuShown=1\r\n"
         );
+    }
+
+    #[test]
+    fn xemfg_config_writes_multiplier_and_disables_backspace_hotkey() {
+        let ini = mfg_ui_ini_for_xemfg("[Overlay]\nLayoutScale=1.0\nToggleKey=8\n");
+        assert!(ini.contains("FirstLaunchMenuShown=1\r\n"));
+        assert!(ini.contains("ToggleKey=252\r\n"));
+        assert!(ini.contains("LayoutScale=1.0\r\n"));
+        assert!(ini.contains("[XeMFG]\r\nProxyBackBuffers=1\r\n"));
+
+        // OptiScaler SDK route disables standalone mode while recording the chosen multiplier.
+        let json = mfg_universal_json_for_xemfg(r#"{"xemfgStandalone":1,"xemfgFrames":4,"customKey":7}"#, 6, false);
+        let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed["xemfgStandalone"], 0);
+        assert_eq!(parsed["xemfgFrames"], 6);
+        assert_eq!(parsed["customKey"], 7);
+
+        // Standalone fallback sets xemfgStandalone=1.
+        let standalone: serde_json::Value =
+            serde_json::from_str(&mfg_universal_json_for_xemfg("", 3, true)).unwrap();
+        assert_eq!(standalone["xemfgStandalone"], 1);
+        assert_eq!(standalone["xemfgFrames"], 3);
+
+        // Out-of-range values clamp to 2..=6.
+        let low: serde_json::Value = serde_json::from_str(&mfg_universal_json_for_xemfg("", 1, false)).unwrap();
+        assert_eq!(low["xemfgFrames"], 2);
+        let high: serde_json::Value = serde_json::from_str(&mfg_universal_json_for_xemfg("", 9, false)).unwrap();
+        assert_eq!(high["xemfgFrames"], 6);
+
+        // OptiScaler.ini uses zero-overhead ASI plugin host mode and shares xess\ DLLs.
+        let opti = optiscaler_ini_for_xemfg(Path::new(r"C:\game\xess"));
+        assert!(opti.contains("FGInput=nofg\r\n"));
+        assert!(opti.contains("OverlayMenu=false\r\n"));
+        assert!(opti.contains("Dxgi=false\r\n"));
+        assert!(opti.contains("LoadAsiPlugins=true\r\n"));
+        assert!(opti.contains(r"XeFGPath=C:\game\xess\libxess_fg.dll"));
+        assert!(opti.contains(r"XeLLPath=C:\game\xess\libxell.dll"));
+        assert!(is_managed_larp_env("LARP_OPTISCALER"));
     }
 
     #[test]
