@@ -4,7 +4,7 @@
 larp feito só para NVIDIA; em placa AMD ela cai. O Sherex AMD junta o **motor da VODKA** (a parte de processador, de onde vêm os
 ganhos dela) com o **tradutor de shaders do canal AMD do larp** e corrige a trava que a VODKA tem em placa AMD.
 
-**Versão atual: Sherex AMD 2.0.28, base VODKA 0.7.0**. Anterior: **Sherex AMD 1.16.28** (0.6.3), **1.15.28** (0.5.5), **1.14.28**, **1.13.28**, **1.12.28**, **1.11.28**, **1.10.28** e **1.9.28** (0.5.5) e **1.7.28** (0.5.4). Versão de teste: **Sherex RDNA 1.13.28**, a edição para placas AMD mais antigas (antes: Sherex AMD 1.8.28 e Sherex RDNA 1.8.28 de teste) (antes: 1.6.28 e 1.5.28 também sobre a 0.5.4, 1.4.28 e 1.3.28 também sobre a 0.5.2, 1.2.28 sobre a VODKA 0.5.1, 0.1.28 sobre a 0.5.0, 0.28 sobre a 0.4.14).
+**Versão atual: Sherex AMD 2.3.28 Moon definitive, base VODKA 0.7.0**. Anterior: **Sherex AMD 2.1.28 Moon** (0.7.0, não recomendada), **2.0.28** (0.7.0), **1.16.28** (0.6.3), **1.15.28** (0.5.5), **1.14.28**, **1.13.28**, **1.12.28**, **1.11.28**, **1.10.28** e **1.9.28** (0.5.5) e **1.7.28** (0.5.4). Versão de teste: **Sherex RDNA 1.13.28**, a edição para placas AMD mais antigas (antes: Sherex AMD 1.8.28 e Sherex RDNA 1.8.28 de teste) (antes: 1.6.28 e 1.5.28 também sobre a 0.5.4, 1.4.28 e 1.3.28 também sobre a 0.5.2, 1.2.28 sobre a VODKA 0.5.1, 0.1.28 sobre a 0.5.0, 0.28 sobre a 0.4.14).
 O "28" do fim é o nome do Sherex e nunca muda: as versões seguem 1.3.28, 1.4.28, 1.5.28...
 
 Feito e jogado numa **RX 6600 8 GB** (Ryzen 5 5600G, 16 GB de RAM, Windows 11, sem SAM/ReBAR), console Series S, 1080p com FSR 4.
@@ -20,6 +20,114 @@ Feito e jogado numa **RX 6600 8 GB** (Ryzen 5 5600G, 16 GB de RAM, Windows 11, s
   - O launcher dela só atualiza para versões RDNA.
   - O launcher principal indica o Sherex RDNA como a versão ideal quando reconhece uma dessas placas, mas **nunca troca de edição sozinho**: você escolhe em Versões.
   - Ainda está em teste: os objetos que o jogo desenha com mesh shaders ainda não aparecem nessas placas, e o ray tracing em hardware fica desligado.
+
+## Novo na 2.3.28 Moon definitive
+
+A versão fechada do trabalho do Moon e dos testes de 14 e 15/12. Saves, configurações e F10 continuam valendo.
+
+### Novo
+
+- **Launcher com visual novo**:
+  - wallpaper do Sherex no fundo e brilho laranja nos cantos;
+  - X vermelho na marca;
+  - abertura suave e resposta ao clique;
+  - tema **Pulso** (branco e preto, X vermelho) em Configurações → Aparência & Tema.
+
+  As animações saem quando o Windows pede movimento reduzido.
+- **Barra de Preparar shaders com porcentagem**, que não pisca nem recomeça a cada linha.
+- **Geração de quadros XeSS de 2x a 6x nas placas AMD (XeMFG)**, na aba Upscaling, opção MFG-Unlocker:
+  - usa o [OptiScaler v10](https://github.com/optiscaler/OptiScaler) como hospedeiro do
+    [MFG-Unlocker 1.7.3](https://github.com/dashdogy/MFG-Unlocker) (MIT), configurado pelo próprio launcher;
+  - sem menu dentro do jogo, com o **Backspace livre**;
+  - o HUD fica fora da geração e o FSR 4.1.2 continua como upscaler.
+
+  É experimental: se travar, piscar ou cair, desligue. A licença do XeSS da Intel não permite alterar o funcionamento dele: use por sua conta.
+
+### Desempenho e memória
+
+- **A placa reage mais cedo quando enche**: as texturas distantes afinam antes de o Windows jogar a memória da placa para a RAM. Os
+  limites passaram de 32 para 256 MB de folga e de 3–5 s para cerca de 1 s.
+- **Partidas longas soltam memória aos poucos**: cópias e áreas de envio paradas e heaps vazios vão embora continuamente, em vez de
+  só numa janela ociosa.
+- **Envio enquanto prepara**: o mínimo agora segue o processador (antes o launcher fixava 256, o que pesava em CPUs de 12 threads).
+- **Depois de uma pausa** o streaming tem 1,5 s de folga para voltar ao mundo.
+- **O ray tracing volta aos poucos** depois do carregamento (4 quadros), sem vidro preto nem luz estourada.
+
+### Consertos (os da 2.1.28 continuam)
+
+- **Quadrados pretos e blocos coloridos** no vidro e nas lanternas dos carros e em volta do personagem à noite: duas texturas que o jogo
+  escreve, de formatos diferentes, não dividem mais memória da placa. Vem ligado. `LARP_ALIAS_WRITTEN_APART=0` desliga.
+- **A preparação de shaders não cai mais** (0xC0000005 no compilador da AMD): só o shader problemático fica de fora.
+- **TrueKeys 0.4.4** (teclado nativo) com editor de teclas na aba Controles.
+- **Teclas de outros ports** no `bindings.ini` não travam mais a aba de teclas.
+- **Series S com upscaler Nativo** abre em Qualidade.
+- **Placa sem *enhanced barriers*** (RX 580/570/560, integradas antigas) mostra a mensagem certa.
+
+### Atualizando
+
+- Pelo launcher: **Atualizar**. Depois, se ele pedir, **Completar instalação**, que traz a pasta `optiscaler`.
+- À mão: extraia o `Sherex-AMD-2.3.28-update.zip` por cima da pasta da instalação.
+- **Não use a 2.1.28**: ela fica como não recomendada.
+
+## Novo na 2.1.28 Moon
+
+A versão feita com os logs de vocês: **3.790 partidas de 827 jogadores** enviadas pelo launcher ao canal de logs, lidas uma por uma,
+mais os consertos do Moon. Saves, configurações, F10 e o cache de shaders continuam valendo: **não precisa preparar os shaders de novo**. **Tudo o que é novo é
+opção no launcher** (abas Gráficos, Avançado, Controles e Upscaling): dá para ligar e desligar cada coisa.
+
+### Novo
+
+- **Teclado nativo (TrueKeys)**: em Configurações → Controles, ligue **"Teclado nativo (TrueKeys)"**. Cada tecla faz a ação do próprio
+  jogo para o que você está fazendo (a pé, mirando, carro, moto, barco, avião, helicóptero, menus, mapa, roda de armas, celular), o mouse
+  mexe a câmera do jogo sem atraso e os botões na tela viram teclas. **As teclas mudam na própria aba Controles**: escolha a seção, clique
+  na tecla e aperte a nova (teclado, botões do mouse ou rodinha); vale em até 1 s com o jogo aberto. "Restaurar padrão" guarda uma cópia
+  do arquivo antigo. Desligar devolve o arquivo original do jogo. Só para a versão do jogo que o TrueKeys suporta. TrueKeys 0.4.4 de
+  [FiveNine](https://github.com/FiveNine/truekeys) (GPL-3.0), compilado do código-fonte (o código vai em `third-party/truekeys-0.4.4`).
+- **XeSS acima de 2x (XeMFG, experimental)**, nas placas AMD: aba Upscaling do launcher. Usa o
+  [MFG-Unlocker 1.7.3](https://github.com/dashdogy/MFG-Unlocker) (dashdogy, MIT; a DLL oficial, sem mudanças) para gerar até 6 quadros
+  por quadro do jogo com o XeSS FG da Intel. Ligado, a geração de quadros do Sherex fica desligada; na primeira vez o menu dele abre no
+  jogo: marque **XeMFG standalone** e escolha o modo (3x a 6x); **Backspace** abre o menu de novo. O próprio autor chama de experimental
+  em AMD: se travar, piscar ou cair, desligue. A licença do XeSS da Intel não permite alterar o funcionamento dele: use por sua conta.
+
+### Consertos
+
+- **Quadrados pretos e blocos coloridos** (vidro e lanternas de carro, em volta do personagem à noite, sombras em blocos) com a Economia de
+  VRAM ligada, o padrão das placas de 8 GB: duas texturas que o jogo escreve, de formatos diferentes, não dividem mais memória da placa
+  (o conserto do Moon, que só valia com a Economia de VRAM desligada, agora vale nas placas AMD; inclui as de profundidade, das sombras).
+  Pode usar um pouco mais de VRAM: opção **"Corrigir quadrados pretos e blocos coloridos"** (aba Gráficos, ligada); se o fps cair com
+  ela, desligue e conte para a gente.
+- **A preparação de shaders caía** (0xC0000005, ~1 em cada 10 preparações, 18 PCs nos logs, todos RDNA): o compilador de shaders da AMD
+  falhava num shader e derrubava tudo. Agora só aquele shader fica de fora e a preparação segue, como já acontecia dentro do jogo.
+- **Teclas que "voltavam sozinhas"**: se o `bindings.ini` tinha uma linha de outro port ou de outra ferramenta, a aba de teclas recusava
+  o arquivo inteiro e o único jeito de sair era "Redefinir", que apagava as suas teclas. Agora ela lê como o jogo lê e mantém no arquivo
+  as linhas que não conhece.
+- **Placas sem suporte** (RX 400/500, Vega e gráficos integrados Vega: o driver delas não tem as "enhanced barriers" do DirectX 12) recebiam
+  "falta de VRAM / pagefile / GPU integrada" (103 quedas nos logs). Agora a mensagem diz que a placa não é suportada (RX 5000 ou mais nova).
+- **Series S com upscaler Nativo** travava a abertura do jogo: o launcher troca para Qualidade antes de abrir.
+- **Presets**: "Luz através de superfícies finas" nunca abaixo de Médio (no Baixo a pele parecia de boneco de pano) e lens flare em 1/16
+  da tela no Médio, Baixo e Mínimo (luzes mais nítidas e mais leve).
+- **Desativar ray tracing** agora diz claramente que não é recomendado: a luz deste jogo depende do RT, e sem ele ela fica errada (é o
+  "fica bugado" que muita gente viu). Uma iluminação própria do Sherex, leve e sem RT, está em desenvolvimento.
+- Ao fechar, o jogo tem 5 s para terminar de gravar (era 1 s).
+
+### Do Moon (cada um é opção no launcher, ligada)
+
+- **Suavizador de memória** em partidas longas (aba Gráficos): solta mais cedo as reservas paradas depois de 20 min.
+- **Segurar o ray tracing só ao entrar no mundo** (aba Avançado): o RT não some mais depois de cada tela de loading (o "glitch e luz
+  piscante depois do loading").
+- **Folga do streaming depois da pausa** (aba Avançado): 1,5 s para voltar da pausa sem texturas atrasadas.
+- Soltar objetos mais rápido.
+
+### Ainda em aberto
+
+- **A queda de fps com o tempo** nas placas de 8 GB (1 em cada 3 partidas de 30 min ou mais nos logs) **não está resolvida**. Os logs
+  mostram por quê: a placa joga colada no limite e o que cresce (texturas, geometria, cópias e o driver) passa do limite depois de 1–2 h;
+  o Windows joga parte da memória na RAM e não devolve. **O que mais pesa é o que fica aberto junto com o jogo**: quem caiu tinha ~180 MB
+  a menos de VRAM livre (navegador com aceleração, Discord, OBS, o Windows ligado há dias). Reinicie o PC antes de jogar e feche o que não
+  precisa.
+- **Recuperar VRAM (experimental)** (aba Gráficos, desligada): tenta trazer de volta para a placa o que o Windows jogou na RAM. No teste
+  da RX 6600 não trouxe nada de volta; fica para quem quiser testar e mandar o log.
+- O gerador de quadros MVFG (2x a 6x) vem numa próxima versão.
 
 ## Novo na 2.0.28
 

@@ -716,6 +716,17 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
 
     let launch = &config.launch;
     let saved_settings = crate::settings::load(&paths.data_dir).unwrap_or_default();
+    // Sherex AMD 2.0.29: Series S has no Native (DLAA) upscaler mode: the title stops at its start
+    // (0x80000003 at +0x2219650; 10 games in the players' logs of 13-14/12, the same player again and
+    // again). The F10 setting goes to Quality before the game reads it, instead of the crash.
+    let saved_settings = if launch.console == "series-s"
+        && saved_settings.get("upscaler_mode").is_some_and(|m| m == "native")
+    {
+        let change = crate::settings::Values::from([("upscaler_mode".to_owned(), "quality".to_owned())]);
+        crate::settings::save(&paths.data_dir, &change).unwrap_or(saved_settings)
+    } else {
+        saved_settings
+    };
     let xess_fg_mult = if saved_settings
         .get("frame_generator")
         .map(String::as_str)

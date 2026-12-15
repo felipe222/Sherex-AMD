@@ -625,6 +625,7 @@ fn lay_out(members: &BTreeMap<usize, Member>, range: (usize, usize), placement: 
         total
     };
     let mut isolated = 0usize;
+    let mut apart = 0usize;
     for i in 0..ones.len() {
         for j in (i + 1)..ones.len() {
             if !shares[i][j] {
@@ -634,8 +635,19 @@ fn lay_out(members: &BTreeMap<usize, Member>, range: (usize, usize), placement: 
             let conflict = if tiled {
                 incompatible_tiled_2d_pair((&a.desc, a.bytes), (&b.desc, b.bytes), || common_bytes(a, b))
             } else {
-                is_shoreline_float_pair(&a.desc, &b.desc)
-                    && incompatible_float_alias((&a.desc, a.bytes), (&b.desc, b.bytes), common_bytes(a, b))
+                let shoreline = is_shoreline_float_pair(&a.desc, &b.desc)
+                    && incompatible_float_alias((&a.desc, a.bytes), (&b.desc, b.bytes), common_bytes(a, b));
+                // Sherex AMD 2.1.28: two written textures of different formats only partly shared
+                // ([`written_apart`]): on an AMD card the placed heaps are what runs, and with the
+                // overlap limit off (8 GB cards) nothing else kept them apart.
+                let written = !shoreline && written_apart(&a.desc, &b.desc) && {
+                    let common = common_bytes(a, b);
+                    common < a.bytes || common < b.bytes
+                };
+                if written {
+                    apart += 1;
+                }
+                shoreline || written
             };
             if !conflict {
                 continue;
@@ -655,6 +667,13 @@ fn lay_out(members: &BTreeMap<usize, Member>, range: (usize, usize), placement: 
     }
     if isolated != 0 {
         tracing::info!(isolated, "alias pool: separated partially overlapping HDR textures in the tiled heap");
+    }
+    if apart != 0 {
+        tracing::info!(
+            apart,
+            "alias pool: written textures of different formats only partly shared kept apart (Sherex AMD 2.1.28: the \
+             coloured blocks and black squares; LARP_ALIAS_WRITTEN_APART=0 shares them as the console does)"
+        );
     }
     let common: Vec<Vec<u64>> = if limit_overlap {
         let mut on_page: HashMap<[usize; 2], Vec<(usize, usize, usize)>> = HashMap::new();
@@ -1109,6 +1128,46 @@ fn incompatible_float_alias(
     is_shoreline_float_pair(a, b)
 }
 
+/// Sherex AMD 2.1.28: whether `a` and `b` are textures of different formats that the title writes
+/// (render targets, unordered access or depth), which the packer keeps apart when the console has
+/// them share only part of their memory (`LARP_ALIAS_WRITTEN_APART=0`: shared as the console does).
+///
+/// Each host format has its own opaque layout, so the bytes one writes are another's garbage where
+/// the two overlap. The players' prints of 14/12 (RX 6600, the overlap limit off): green and red
+/// blocks on a car's rear window and lamps, black squares around the character and the plants at
+/// night. From Moon's 2.0.29 rule, which only held with the overlap limit on (+~800 MB on an 8 GB
+/// card); here it holds on the placed heaps an AMD card runs, and takes depth targets in too (the
+/// shadows' blocks).
+fn written_apart(a: &D3D12_RESOURCE_DESC, b: &D3D12_RESOURCE_DESC) -> bool {
+    use windows::Win32::Graphics::Direct3D12::{
+        D3D12_RESOURCE_DIMENSION_TEXTURE1D, D3D12_RESOURCE_DIMENSION_TEXTURE2D, D3D12_RESOURCE_DIMENSION_TEXTURE3D,
+        D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET,
+        D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+    };
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let on = *ON.get_or_init(|| {
+        !std::env::var("LARP_ALIAS_WRITTEN_APART").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false"))
+    });
+    if !on || a.Format == b.Format {
+        return false;
+    }
+    let texture = |d: &D3D12_RESOURCE_DESC| {
+        matches!(
+            d.Dimension,
+            D3D12_RESOURCE_DIMENSION_TEXTURE1D | D3D12_RESOURCE_DIMENSION_TEXTURE2D | D3D12_RESOURCE_DIMENSION_TEXTURE3D
+        )
+    };
+    let written = |d: &D3D12_RESOURCE_DESC| {
+        (d.Flags
+            & (D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET
+                | D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS
+                | D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL))
+            .0
+            != 0
+    };
+    texture(a) && texture(b) && written(a) && written(b)
+}
+
 /// Cross-format HDR writes through partially shared tiles can leave bright
 /// fringes on foliage and water (#729, adwen-007). Check the descriptors
 /// before walking the page spans. Only equal-sized allocations can fully overlap.
@@ -1220,6 +1279,29 @@ mod overlap_tests {
         assert!(!incompatible_float_alias((&storage, full), (&mask, part), part));
         let sampled = D3D12_RESOURCE_DESC { Flags: D3D12_RESOURCE_FLAG_NONE, ..target };
         assert!(!incompatible_float_alias((&storage, full), (&sampled, part), part));
+    }
+
+    /// Sherex AMD 2.1.28: written textures of different formats are kept apart, depth ones included;
+    /// equal formats and textures only read still share.
+    #[test]
+    fn written_textures_of_different_formats_are_kept_apart() {
+        use windows::Win32::Graphics::Direct3D12::*;
+        use windows::Win32::Graphics::Dxgi::Common::*;
+        let target = D3D12_RESOURCE_DESC {
+            Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+            Format: DXGI_FORMAT_R11G11B10_FLOAT,
+            Flags: D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET,
+            ..Default::default()
+        };
+        let albedo = D3D12_RESOURCE_DESC { Format: DXGI_FORMAT_R8G8B8A8_UNORM, ..target };
+        let depth = D3D12_RESOURCE_DESC { Format: DXGI_FORMAT_D32_FLOAT, Flags: D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL, ..target };
+        let read_only = D3D12_RESOURCE_DESC { Flags: D3D12_RESOURCE_FLAG_NONE, ..albedo };
+        let buffer = D3D12_RESOURCE_DESC { Dimension: D3D12_RESOURCE_DIMENSION_BUFFER, Format: DXGI_FORMAT_UNKNOWN, ..target };
+        assert!(crate::poolheap::written_apart(&target, &albedo));
+        assert!(crate::poolheap::written_apart(&albedo, &depth));
+        assert!(!crate::poolheap::written_apart(&target, &target));
+        assert!(!crate::poolheap::written_apart(&target, &read_only));
+        assert!(!crate::poolheap::written_apart(&target, &buffer));
     }
 
     #[test]

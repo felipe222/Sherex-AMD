@@ -121,7 +121,8 @@ const OWNED_DIRS: [&str; 3] = [SHADER_DIR, "licencas", crate::process::NVIDIA_SH
 /// shader preparation makes on a first start: `process::PIPELINE_SEED`).
 /// Sherex AMD 2.1.28: and `truekeys` (TrueKeys' DLL, icons and default keys) and `mfg` (the MFG Unlocker,
 /// XeSS beyond 2x on AMD).
-const LATE_DIRS: [&str; 5] = ["kerosene", "lafy", "pipeline-list", "truekeys", "mfg"];
+/// Sherex AMD 2.3.28: and `optiscaler` (OptiScaler's plugin host, for XeSS frame generation 2x-6x on AMD).
+const LATE_DIRS: [&str; 6] = ["kerosene", "lafy", "pipeline-list", "truekeys", "mfg", "optiscaler"];
 
 /// Sherex AMD: whether a release asset is the Sherex zip (the full package, not the
 /// `-update.zip` one made to be extracted over an install by hand).
