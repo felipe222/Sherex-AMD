@@ -5278,6 +5278,9 @@ impl State {
             return false;
         }
         self.targets_used(list);
+        if crate::rt_inventory::enabled() {
+            self.observe_rt_inventory(p, false, "draw");
+        }
         #[cfg(feature = "diagnostics")]
         {
             use std::hash::{Hash, Hasher};
@@ -5631,7 +5634,11 @@ impl State {
             // A program that reads title memory by address and traces no host structure walks
             // the console's structures, which nothing builds: the dispatch is dropped
             // (`LARP_DROP_UNBUILT_RT=0` runs it).
-            if plan.memory && !plan.structures && !crate::rt::walks_unbuilt(&stage.shader.hash) {
+            if plan.memory
+                && !plan.structures
+                && !crate::shader_replace::is_own_lighting(&stage.shader.hash)
+                && !crate::rt::walks_unbuilt(&stage.shader.hash)
+            {
                 return false;
             }
             STORES.set(t.stores);
@@ -5661,6 +5668,14 @@ impl State {
                      no free slot or a refused upload)"
                 );
                 return false;
+            }
+            // Sherex AMD: each program's first use, by name (`LARP_AMBIENT_NAMES`).
+            if !stage.shader.told.load(std::sync::atomic::Ordering::Relaxed) {
+                crate::ambient::first_use(&stage.shader);
+            }
+            // Sherex AMD: what the interior light after this stage needs (`crate::ambient`).
+            if compute {
+                crate::ambient::bound(stage.shader.ambient, list_view, &made);
             }
             // What the shader stores through root views and raw addresses is
             // copied back into title memory afterwards.
@@ -6782,6 +6797,10 @@ impl State {
         self.observe_rr_dispatch(p);
         let asked = [x, y, z];
         let [x, y, z] = if threads { groups_of(p, asked) } else { asked };
+        if crate::rt_inventory::enabled() {
+            let shape = format!("{x}x{y}x{z}");
+            self.observe_rt_inventory(p, true, &shape);
+        }
         #[cfg(feature = "diagnostics")]
         if threads {
             let all = |n: [u32; 3]| n.iter().map(|n| u64::from(*n)).product();
@@ -6825,6 +6844,13 @@ impl State {
             // SAFETY: an open list with everything set.
             _ => unsafe { list.list.Dispatch(x, y, z) },
         }
+        // Sherex AMD: the interior light without RT right after the title's pass (`crate::ambient`).
+        if let Some(bound) = crate::ambient::take()
+            && let Some(shifts) = self.view_shifts(list)
+            && crate::ambient::after(list, &bound, shifts)
+        {
+            self.host_compute_lost();
+        }
         #[cfg(feature = "diagnostics")]
         crate::passrec::after(list, recorded);
         #[cfg(feature = "diagnostics")]
@@ -6845,6 +6871,117 @@ impl State {
         let (targets, depth): (&[usize], _) =
             if compute { (&[], None) } else { (&self.targets, Some((self.depth, self.depth_state != DEPTH_READ))) };
         crate::passrec::before(list, p, what, || self.record_views(p, compute), targets, depth)
+    }
+
+    /// Fase 0 (`LARP_RT_INVENTORY=1`): records RT stage calls and captures a
+    /// one-time read-only I/O snapshot (UAVs, SRVs, CBVs, RTVs/DSV) per `(hash, shape)`.
+    fn observe_rt_inventory(&self, p: &HostPipeline, compute: bool, shape: &str) {
+        if !p.stages.iter().any(crate::rt_inventory::is_rt_stage) {
+            return;
+        }
+        for stage in &p.stages {
+            if !crate::rt_inventory::is_rt_stage(stage) {
+                continue;
+            }
+            crate::rt_inventory::record(stage, compute, shape, || {
+                self.describe_rt_stage_io(stage, compute)
+            });
+        }
+    }
+
+    fn describe_rt_stage_io(&self, stage: &crate::pipeline::host::Stage, compute: bool) -> String {
+        let roots = self.roots_ref(compute);
+        let rtas_roots = stage
+            .root_srvs
+            .iter()
+            .filter(|&&(slot, _)| larp_shader::emit::sites::is_rtas_slot(slot))
+            .count();
+        let mut outputs: Vec<String> = Vec::new();
+        let mut inputs: Vec<String> = Vec::new();
+        let mut cbvs: Vec<String> = Vec::new();
+
+        for &(slot, _) in &stage.root_cbvs {
+            if let Some(&Root::View(_, size)) = roots.get(usize::from(slot)) {
+                cbvs.push(format!("rCBV{slot}({size}B)"));
+            }
+        }
+        for &(slot, _) in &stage.root_srvs {
+            if slot >= larp_shader::emit::sites::SLOT_RTAS {
+                continue;
+            }
+            if let Some(&Root::View(_, size)) = roots.get(usize::from(slot)) {
+                inputs.push(format!("rSRV{slot}({size}B)"));
+            }
+        }
+        for &(slot, _) in &stage.root_uavs {
+            if slot >= larp_shader::emit::sites::SLOT_RTAS {
+                continue;
+            }
+            if let Some(&Root::View(_, size)) = roots.get(usize::from(slot)) {
+                outputs.push(format!("rUAV{slot}({size}B)"));
+            }
+        }
+        if !compute {
+            for (i, &rtv) in self.targets.iter().enumerate() {
+                if rtv != 0
+                    && let Some(copy) = crate::resource::host_copy(rtv as This)
+                {
+                    // SAFETY: live D3D12 resource held by `copy`.
+                    let d = unsafe { copy.texture.GetDesc() };
+                    outputs.push(format!("RTV{i}:{}", crate::rt_inventory::describe_d3d_desc(&d)));
+                }
+            }
+            if self.depth != 0
+                && let Some(copy) = crate::resource::host_copy(self.depth as This)
+            {
+                // SAFETY: live D3D12 resource held by `copy`.
+                let d = unsafe { copy.texture.GetDesc() };
+                inputs.push(format!("DSV:{}", crate::rt_inventory::describe_d3d_desc(&d)));
+            }
+        }
+        let mut inspected = 0usize;
+        for table_plan in &stage.plan.tables {
+            let Some(&Root::Table(table)) = roots.get(usize::from(table_plan.slot)) else {
+                continue;
+            };
+            let mut entries: Vec<u32> = table_plan
+                .named
+                .iter()
+                .enumerate()
+                .filter(|(_, n)| n.is_some())
+                .map(|(k, _)| k as u32)
+                .collect();
+            for index in &table_plan.indexed {
+                let constant = self.user_value(compute, index.constant_slot, RootType::Constants, index.constant_dword);
+                entries.push(index.byte_offset.wrapping_add(constant << index.shift) / 32);
+            }
+            entries.sort_unstable();
+            entries.dedup();
+            for k in entries.into_iter().filter(|&k| k < LIST_MOST) {
+                if inspected >= 64 {
+                    break;
+                }
+                inspected += 1;
+                if let Some(view) = crate::descriptor::view(table + u64::from(k) * 32) {
+                    let tag = format!("t{}[{k}]", table_plan.slot);
+                    if let Some((cat, label)) = crate::rt_inventory::describe_view(&tag, &view) {
+                        match cat {
+                            0 => outputs.push(label),
+                            1 => inputs.push(label),
+                            2 => cbvs.push(label),
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
+        format!(
+            "rtas={rtas_roots}{} | outputs=[{}] | inputs=[{}] | cbvs=[{}]",
+            if stage.heap_structures { "+heap" } else { "" },
+            outputs.join(", "),
+            inputs.join(", "),
+            cbvs.join(", "),
+        )
     }
 
     /// The views the tables of `p`'s stages name, as the title's records
@@ -11032,6 +11169,10 @@ impl State {
         if exec_kind == DISPATCH {
             self.observe_rr_dispatch(p);
         }
+        if crate::rt_inventory::enabled() {
+            let shape = format!("indirect(k={exec_kind},max={max})");
+            self.observe_rt_inventory(p, exec_kind == DISPATCH, &shape);
+        }
         // Any dispatch/mesh or storing draw could modify indirect buffers read later.
         if matches!(kind, DISPATCH | MESH) || p.stages.iter().any(|s| s.translated().stores) {
             list.bump_indirect_epoch();
@@ -11089,6 +11230,15 @@ impl State {
                     counter.as_ref().map_or(0, |(s, at)| s.offset(*at)),
                 )
             }
+        }
+        // Sherex AMD: our pass right after a title pass dispatched by its own arguments (the reflections' passes go
+        // by the screen's ray tiles: `CS_RayMiss`, `CS_TemporalResolve*`), as after a direct one (`crate::ambient`).
+        if kind == DISPATCH
+            && let Some(bound) = crate::ambient::take()
+            && let Some(shifts) = self.view_shifts(list)
+            && crate::ambient::after(list, &bound, shifts)
+        {
+            self.host_compute_lost();
         }
         #[cfg(feature = "diagnostics")]
         crate::passrec::after(list, recorded);

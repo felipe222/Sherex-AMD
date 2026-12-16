@@ -199,10 +199,37 @@ unsafe impl Sync for Ready {}
 
 static READY: OnceLock<Option<Ready>> = OnceLock::new();
 
-/// `LARP_RT=off` keeps the DXR bindings valid with an empty TLAS.
-fn off() -> bool {
+/// `LARP_LIGHTING=game|own` (Sherex AMD own-lighting pipeline, by Neo; default `game`).
+///
+/// With `own`, host BVH builds are disabled (`off()` uses the safe 1-far-triangle TLAS) and replacement shaders
+/// from `shader-replace-own-lighting` (or `LARP_LIGHTING_SHADERS`) are overlaid on top of `shader-replace`
+/// without rebuilding the shader translation cache.
+pub(crate) fn lighting_own() -> bool {
+    static OWN: OnceLock<bool> = OnceLock::new();
+    *OWN.get_or_init(|| {
+        let raw = std::env::var("LARP_LIGHTING").ok();
+        let own = lighting_own_for(raw.as_deref());
+        if own {
+            tracing::info!("Sherex lighting: LARP_LIGHTING=own (BVH builds disabled, own-lighting shader overlay active)");
+        } else if let Some(val) = raw.as_deref().map(str::trim).filter(|v| !v.is_empty() && !v.eq_ignore_ascii_case("game")) {
+            tracing::warn!(value = val, "Sherex lighting: invalid LARP_LIGHTING, using game");
+        }
+        own
+    })
+}
+
+fn lighting_own_for(raw: Option<&str>) -> bool {
+    raw.is_some_and(|v| v.trim().eq_ignore_ascii_case("own"))
+}
+
+/// `LARP_RT=off` (or `LARP_LIGHTING=own`) keeps the DXR bindings valid with a far-triangle TLAS ([`make_empty`]).
+pub(crate) fn off() -> bool {
     static OFF: OnceLock<bool> = OnceLock::new();
     *OFF.get_or_init(|| {
+        if lighting_own() {
+            tracing::info!("host ray tracing: disabled by LARP_LIGHTING=own (far-triangle stand-in TLAS, zero BVH builds)");
+            return true;
+        }
         let value = std::env::var("LARP_RT").unwrap_or_default();
         match value.trim().to_ascii_lowercase().as_str() {
             "off" => {
@@ -560,27 +587,131 @@ const X_ARRAYS_MOVED: usize = 9;
 static POS: [AtomicU64; 10] = [const { AtomicU64::new(0) }; 10];
 
 /// The empty top level, built on a list of ours and run now.
+///
+/// Sherex AMD: while [`off`] every query traces this structure for the whole run, and a top level
+/// of no instances hangs RDNA 2 (`DXGI_ERROR_DEVICE_HUNG` seconds into the world, right after
+/// `LARP_RT_HOLD_FRAMES` lets the first rays through: the driver's walk of a structure with no
+/// root; seen on an RX 6600, and on an RX 6650 XT by `TrinityForever15/larp-amd-rdna2` v1.4.0,
+/// whose `make_empty` this follows). So while [`off`] it holds one instance (mask 0xFF) of a
+/// bottom level of one triangle of 1 m, 10 000 km out on each axis, past any t max the title
+/// gives (10 km): no ray hits it. With ray tracing on it stays the top level of no instances.
 fn make_empty(host: &'static crate::host::Host, device: &ID3D12Device5) -> Option<ID3D12Resource> {
+    let far = off();
+    // The inputs: 3 vertices (36 bytes) then, at 64, the instance (64 bytes, 16-aligned).
+    let (inputs_buffer, data) = if far {
+        let (b, d) = host.shared_buffer(crate::hostmem::Pool::RayTracing, 128)?;
+        (Some(b), d)
+    } else {
+        (None, std::ptr::null_mut())
+    };
+    let inputs_gpu = inputs_buffer.as_ref().map_or(0, |b| {
+        // SAFETY: a live buffer.
+        unsafe { b.GetGPUVirtualAddress() }
+    });
+    // Read by the bottom level's prebuild and build (through `bottom_inputs`) only.
+    let geometry = D3D12_RAYTRACING_GEOMETRY_DESC {
+        Type: D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES,
+        Flags: D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE,
+        Anonymous: D3D12_RAYTRACING_GEOMETRY_DESC_0 {
+            Triangles: D3D12_RAYTRACING_GEOMETRY_TRIANGLES_DESC {
+                Transform3x4: 0,
+                IndexFormat: DXGI_FORMAT_UNKNOWN,
+                VertexFormat: DXGI_FORMAT_R32G32B32_FLOAT,
+                IndexCount: 0,
+                VertexCount: 3,
+                IndexBuffer: 0,
+                VertexBuffer: D3D12_GPU_VIRTUAL_ADDRESS_AND_STRIDE { StartAddress: inputs_gpu, StrideInBytes: 12 },
+            },
+        },
+    };
+    let mut bottom_inputs = None;
+    if far {
+        const FAR: f32 = 1.0e7;
+        let vertices: [f32; 9] = [FAR, -FAR, FAR, FAR + 1.0, -FAR, FAR, FAR, -FAR, FAR + 1.0];
+        // SAFETY: the mapping of a buffer of 128 bytes; 36 bytes at its start.
+        unsafe { std::ptr::copy_nonoverlapping(vertices.as_ptr().cast::<u8>(), data, 36) };
+        bottom_inputs = Some(D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS {
+            Type: D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL,
+            NumDescs: 1,
+            DescsLayout: D3D12_ELEMENTS_LAYOUT_ARRAY,
+            Anonymous: D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS_0 { pGeometryDescs: &geometry },
+            ..Default::default()
+        });
+    }
     let inputs = D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS {
         Type: D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL,
+        NumDescs: u32::from(far),
         DescsLayout: D3D12_ELEMENTS_LAYOUT_ARRAY,
+        Anonymous: D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS_0 {
+            InstanceDescs: if far { inputs_gpu + 64 } else { 0 },
+        },
         ..Default::default()
     };
     let mut info = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO::default();
-    // SAFETY: plain inputs, no descriptions.
+    // SAFETY: plain inputs; the instance's address is only read by the build.
     unsafe { device.GetRaytracingAccelerationStructurePrebuildInfo(&inputs, &mut info) };
+    let mut scratch_size = info.ScratchDataSizeInBytes;
+    let bottom = match &bottom_inputs {
+        Some(b) => {
+            let mut binfo = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO::default();
+            // SAFETY: inputs naming one geometry description that lives through the call.
+            unsafe { device.GetRaytracingAccelerationStructurePrebuildInfo(b, &mut binfo) };
+            scratch_size = scratch_size.max(binfo.ScratchDataSizeInBytes);
+            let made = buffer(
+                binfo.ResultDataMaxSizeInBytes,
+                D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE,
+                "ray tracing structure",
+            )?;
+            crate::host::name(&made, || "host ray tracing: the empty top level's bottom level".into());
+            Some(made)
+        }
+        None => None,
+    };
     let structure = buffer(
         info.ResultDataMaxSizeInBytes,
         D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE,
         "ray tracing structure",
     )?;
-    let scratch =
-        buffer(info.ScratchDataSizeInBytes.max(256), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, "ray tracing scratch")?;
+    let scratch = buffer(scratch_size.max(256), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, "ray tracing scratch")?;
     crate::host::name(&structure, || "host ray tracing: the empty top level".into());
+    if let Some(b) = &bottom {
+        // SAFETY: a live buffer.
+        let bottom_gpu = unsafe { b.GetGPUVirtualAddress() };
+        let instance = D3D12_RAYTRACING_INSTANCE_DESC {
+            Transform: [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+            // InstanceID 0, InstanceMask 0xFF.
+            _bitfield1: 0xFF << 24,
+            // Hit group 0, flags: none.
+            _bitfield2: 0,
+            AccelerationStructure: bottom_gpu,
+        };
+        const _: () = assert!(size_of::<D3D12_RAYTRACING_INSTANCE_DESC>() == 64);
+        // SAFETY: the mapping of a buffer of 128 bytes; 64 bytes at 64.
+        unsafe { std::ptr::write_unaligned(data.add(64).cast::<D3D12_RAYTRACING_INSTANCE_DESC>(), instance) };
+    }
     let list = host.new_list().ok()?;
     let l4 = list.list.cast::<ID3D12GraphicsCommandList4>().ok()?;
     // SAFETY: an open list of ours and live buffers.
     unsafe {
+        if let (Some(b), Some(bi)) = (&bottom, &bottom_inputs) {
+            let desc = D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC {
+                DestAccelerationStructureData: b.GetGPUVirtualAddress(),
+                Inputs: *bi,
+                SourceAccelerationStructureData: 0,
+                ScratchAccelerationStructureData: scratch.GetGPUVirtualAddress(),
+            };
+            l4.BuildRaytracingAccelerationStructure(&desc, None);
+            // The top level reads the bottom one and reuses the scratch: a global UAV barrier.
+            l4.ResourceBarrier(&[D3D12_RESOURCE_BARRIER {
+                Type: D3D12_RESOURCE_BARRIER_TYPE_UAV,
+                Flags: D3D12_RESOURCE_BARRIER_FLAG_NONE,
+                Anonymous: D3D12_RESOURCE_BARRIER_0 {
+                    UAV: std::mem::ManuallyDrop::new(D3D12_RESOURCE_UAV_BARRIER {
+                        pResource: std::mem::ManuallyDrop::new(None),
+                    }),
+                },
+            }]);
+        }
         let desc = D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC {
             DestAccelerationStructureData: structure.GetGPUVirtualAddress(),
             Inputs: inputs,
@@ -591,8 +722,16 @@ fn make_empty(host: &'static crate::host::Host, device: &ID3D12Device5) -> Optio
     }
     list.note_gpu_work();
     list.keep(&scratch);
+    if let Some(b) = &inputs_buffer {
+        list.keep(b);
+    }
     list.close();
     host.execute(&[&list]);
+    if let Some(b) = bottom {
+        // The top level names it for the whole run (made once, at [`ready`]).
+        std::mem::forget(b);
+        tracing::info!("host ray tracing: the empty top level holds one instance that no ray reaches (Sherex AMD, LARP_RT=off)");
+    }
     Some(structure)
 }
 
@@ -2291,7 +2430,10 @@ pub(crate) fn structure(list: &HostList, title: Option<u64>, hash: &str, view: u
     // world frames after a driver cache rebuild, device removed 0x887A0006. A view of an
     // address outside that memory still gets the empty one. `LARP_DROP_UNBUILT_RT=0` binds the
     // empty one as before.
-    if drop_unbuilt()
+    // Only drop unbuilt top levels while hardware RT is active: when `off()` is true, `ready.empty` is the safe
+    // 1-far-triangle stand-in TLAS and no top level is ever built (Neo, Sherex own lighting).
+    if !off()
+        && drop_unbuilt()
         && let Some(t) = title.filter(|&t| t != 0 && in_structure_memory(t))
     {
         count(hash, P_DROPPED);
@@ -8268,5 +8410,20 @@ mod cpu_overhaul_tests {
                 .ok()?;
         }
         r
+    }
+}
+
+#[cfg(test)]
+mod lighting_own_tests {
+    use super::lighting_own_for;
+
+    #[test]
+    fn lighting_own_parses_values() {
+        assert!(lighting_own_for(Some("own")));
+        assert!(lighting_own_for(Some(" OWN ")));
+        assert!(!lighting_own_for(None));
+        assert!(!lighting_own_for(Some("")));
+        assert!(!lighting_own_for(Some("game")));
+        assert!(!lighting_own_for(Some("invalid")));
     }
 }

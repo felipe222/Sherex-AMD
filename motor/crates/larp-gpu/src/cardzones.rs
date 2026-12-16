@@ -969,6 +969,28 @@ pub(crate) fn report() {
         last_stage.len(),
         draws.join("; ")
     );
+    if crate::rt_inventory::enabled() {
+        let rt_hashes = crate::rt_inventory::known_hashes();
+        let mut rt_entries: Vec<(f64, String)> = Vec::new();
+        let mut rt_total_ms = 0.0f64;
+        for (ms, n, longest, name) in &all {
+            let is_rt = rt_hashes.iter().any(|h| name.contains(h.as_str()))
+                || name.contains("ray tracing")
+                || name.contains("RayTracing")
+                || name.contains("BVH");
+            if is_rt {
+                rt_total_ms += *ms;
+                rt_entries.push((*ms, format!("{name} {ms:.3} ({n:.1}, {longest:.3})")));
+            }
+        }
+        rt_entries.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let lines: Vec<String> = rt_entries.into_iter().map(|(_, s)| s).collect();
+        tracing::info!(
+            "rt inventory card times (LARP_RT_INVENTORY + LARP_CARD_TIMES), over {frames:.0} frames: total_rt_ms={rt_total_ms:.3} ms across {} entries | {}",
+            lines.len(),
+            if lines.is_empty() { "none".to_owned() } else { lines.join("; ") }
+        );
+    }
     crate::framewaits::report(frames);
     crate::tablefill::report(frames);
     crate::descriptor::stage::ways::report(frames);

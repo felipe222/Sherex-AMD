@@ -1116,6 +1116,7 @@ impl HostPipeline {
                 root_srvs: Vec::new(),
                 root_uavs: Vec::new(),
                 walks_listed: !t.root_srvs.iter().any(|&s| larp_shader::emit::sites::is_rtas_slot(s))
+                    && !crate::shader_replace::is_own_lighting(&shader.hash)
                     && u64::from_str_radix(&shader.hash, 16).is_ok_and(larp_shader::emit::sites::listed),
                 heap_structures: !stage_fallback
                     && !lean
@@ -2329,6 +2330,8 @@ mod tests {
             stage,
             hash: hash.to_owned(),
             cull: false,
+            ambient: None,
+            told: Default::default(),
             container: Vec::new(),
             builder_spilled: OnceLock::new(),
             compile_started: Default::default(),

@@ -46,8 +46,8 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 use larp_shader::emit::sites::{RTAS_VIEWS, SLOT_RT_COUNTS, SLOT_RTAS, USER_RTAS, is_rtas_slot};
 use larp_shader::emit::{
-    HostShader, ROOT_CBV_SPACE, SAMPLER_SPACE, SLOT_SHIFTS, SLOT_STRIDES, SLOT_TABLES, StaticSampler, USER_DATA_SPACE,
-    USER_GROUP_BASE, UserData,
+    HostShader, ROOT_CBV_SPACE, SAMPLER_SPACE, SLOT_FAULTS, SLOT_MEMORY, SLOT_SHIFTS, SLOT_STRIDES, SLOT_TABLES,
+    StaticSampler, USER_DATA_SPACE, USER_GROUP_BASE, UserData,
 };
 use larp_shader::{Container, DxilProgram, FourCC, HwStage, NativeProgram, ResourceType, RootType, ShaderKind};
 
@@ -218,6 +218,8 @@ struct File {
     tuavs: Vec<(u8, u8, u32, u8)>,
     /// Its `.interface` file, for a program that does not translate.
     interface: Option<Interface>,
+    /// Loaded from the `LARP_LIGHTING=own` shader overlay folder (Sherex own lighting, Neo).
+    own_lighting: bool,
 }
 
 impl File {
@@ -409,6 +411,8 @@ static WITHOUT: AtomicU64 = AtomicU64::new(0);
 
 /// The programs whose replacement in use picks structures from the view heap, by hash.
 static HEAP: std::sync::Mutex<Vec<ReplacementHash>> = std::sync::Mutex::new(Vec::new());
+/// The programs currently replaced by the `LARP_LIGHTING=own` overlay, by hash.
+static OWN_LIGHTING: std::sync::Mutex<Vec<ReplacementHash>> = std::sync::Mutex::new(Vec::new());
 
 /// What `<hash>.<stage>.interface` declares, one per line (`#` begins a comment):
 /// - `user <index> group-base`: user-data dword `index` is the number of the first thread
@@ -440,8 +444,82 @@ fn file(hash: &str, stage: &str) -> Option<&'static File> {
 pub fn open() -> Result<(), String> {
     FOLDER.get_or_init(|| {
         let dir = folder()?;
-        read(&dir, bundled_dir(&dir))
+        let mut files = read(&dir, bundled_dir(&dir))?;
+        // Sherex own lighting (Neo): the overlay's programs take the place of the folder's.
+        if crate::rt::lighting_own()
+            && let Some(overlay) = own_lighting_folder(&dir)
+        {
+            overlay_own_lighting(&mut files, &overlay);
+        }
+        Ok(files)
     }).as_ref().map(|_| ()).map_err(Clone::clone)
+}
+
+/// The own-lighting shader overlay folder (`LARP_LIGHTING=own`): `LARP_LIGHTING_SHADERS` when set, else the first
+/// existing `shader-replace-own-lighting` beside the executable, two folders up, or beside the base folder (Neo).
+fn own_lighting_folder(base_dir: &Path) -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os("LARP_LIGHTING_SHADERS").filter(|d| !d.is_empty()) {
+        let path = PathBuf::from(dir);
+        if path.is_dir() {
+            return Some(path);
+        }
+        tracing::warn!(
+            folder = %path.display(),
+            "Sherex lighting: LARP_LIGHTING_SHADERS folder does not exist; no own-lighting shaders overlaid"
+        );
+        return None;
+    }
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(at) = exe.parent()
+    {
+        candidates.push(at.join("shader-replace-own-lighting"));
+        if let Some(root) = at.parent().and_then(Path::parent) {
+            candidates.push(root.join("shader-replace-own-lighting"));
+        }
+    }
+    if let Some(parent) = base_dir.parent() {
+        let beside = parent.join("shader-replace-own-lighting");
+        if !candidates.contains(&beside) {
+            candidates.push(beside);
+        }
+    }
+    if let Some(found) = candidates.iter().find(|d| d.is_dir()).cloned() {
+        return Some(found);
+    }
+    tracing::warn!(
+        searched = %candidates.iter().map(|d| d.display().to_string()).collect::<Vec<_>>().join(", "),
+        "Sherex lighting: LARP_LIGHTING=own active, but no shader-replace-own-lighting folder found"
+    );
+    None
+}
+
+/// The `.dxil` programs of the own-lighting overlay put in place of the folder's (no `.views`: they trace no
+/// ray-tracing structures).
+fn overlay_own_lighting(files: &mut Replacements, dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        tracing::warn!(overlay = %dir.display(), "Sherex lighting: own-lighting overlay unreadable");
+        return;
+    };
+    let mut paths: Vec<PathBuf> =
+        entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "dxil")).collect();
+    paths.sort();
+    let (mut overlaid, mut refused) = (0usize, 0u64);
+    for path in paths {
+        match load_file(&path, false) {
+            Ok((key, mut file)) => {
+                file.own_lighting = true;
+                files.files.insert(key, file);
+                overlaid += 1;
+            }
+            Err(why) => {
+                refused += 1;
+                tracing::warn!(file = %path.display(), "Sherex lighting: own-lighting shader refused: {why}");
+            }
+        }
+    }
+    REFUSED.fetch_add(refused, Relaxed);
+    tracing::info!(overlay = %dir.display(), overlaid, refused, "Sherex lighting: own-lighting shader overlay loaded");
 }
 
 // The launcher sets LARP_SHADER_REPLACE even for the default folder.
@@ -539,7 +617,7 @@ impl Replacements {
             hash.update(key.1.as_bytes());
             hash.update(&(file.bytes.len() as u64).to_le_bytes());
             hash.update(&file.bytes);
-            hash.update(&[u8::from(file.heap)]);
+            hash.update(&[u8::from(file.heap), u8::from(file.own_lighting)]);
             hash.update(&(file.views.len() as u64).to_le_bytes());
             for v in &file.views {
                 hash.update(&v.slot.to_le_bytes());
@@ -1222,6 +1300,7 @@ fn load_file(path: &Path, bundled: bool) -> Result<(ReplacementKey, File), Strin
         tsrv_shift_dword: None,
         tuavs: Vec::new(),
         interface: None,
+        own_lighting: false,
     };
     Ok(((hash, stage), file))
 }
@@ -1387,6 +1466,37 @@ fn with_views(host: &HostShader, views: &[View]) -> Result<HostShader, String> {
 /// Puts the replacement for program `hash` of `stage`, if the folder has a
 /// usable one, in place of `host`'s code, with the structure views it
 /// declares added to the interface. The file's path when it did.
+/// Whether a container binds root register `slot` of PSV kind `kind` in `ROOT_CBV_SPACE` (`space1`).
+fn binds_root_slot(bindings: &[Binding], kind: u32, slot: u8) -> bool {
+    let reg = u32::from(slot);
+    bindings.iter().any(|b| b.kind == kind && b.space == ROOT_CBV_SPACE && (b.lower..=b.upper).contains(&reg))
+}
+
+/// Strips unused RTAS, position-pool and console-walk memory/fault slots from an own-lighting replacement that
+/// does not trace ray-tracing structures (Neo).
+fn strip_unused_rt_slots(host: &mut HostShader, bindings: &[Binding]) {
+    host.root_srvs.retain(|&s| !is_rtas_slot(s) && !(s == SLOT_MEMORY && !binds_root_slot(bindings, 4, s)));
+    host.root_uavs.retain(|&u| {
+        !crate::rt::is_positions_slot(u) && u != SLOT_RT_COUNTS && !(u == SLOT_FAULTS && !binds_root_slot(bindings, 7, u))
+    });
+}
+
+/// Program hashes replaced by the `LARP_LIGHTING=own` overlay so far (for timing diagnostics).
+pub(crate) fn own_lighting_hashes() -> Vec<String> {
+    OWN_LIGHTING.lock().unwrap_or_else(|e| e.into_inner()).iter().map(ToString::to_string).collect()
+}
+
+/// Whether `hash` is supplied by the `LARP_LIGHTING=own` overlay folder.
+pub(crate) fn is_own_lighting(hash: &str) -> bool {
+    let Some(parsed) = ReplacementHash::parse(hash) else {
+        return false;
+    };
+    FOLDER
+        .get()
+        .and_then(|r| r.as_ref().ok())
+        .is_some_and(|r| r.files.iter().any(|(&(h, _), f)| h == parsed && f.own_lighting))
+}
+
 pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static Path> {
     let file = file(hash, stage)?;
     let mut with = match with_views(host, &file.views) {
@@ -1511,6 +1621,12 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static 
         );
         return None;
     }
+    // Own-lighting replacements that trace no ray-tracing structures drop any inherited RTAS, positions and
+    // console-memory root slots from the translation, so draw.rs never binds a TLAS for them or drops them as
+    // unbuilt walks (Neo). `user_data` stays as it is.
+    if file.own_lighting && file.views.is_empty() && !file.heap && !file.bindings.iter().any(Binding::structure) {
+        strip_unused_rt_slots(&mut with, &file.bindings);
+    }
     *host = with;
     host.dxil = file.bytes.clone();
     // The replacement's own code says how it reads its views: no place is
@@ -1538,6 +1654,13 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static 
             heap.push(hash);
         }
     }
+    if file.own_lighting {
+        let hash = ReplacementHash::parse(hash).expect("file validated the replacement hash");
+        let mut own = OWN_LIGHTING.lock().unwrap_or_else(|e| e.into_inner());
+        if !own.contains(&hash) {
+            own.push(hash);
+        }
+    }
     tracing::info!(
         hash,
         stage,
@@ -1548,6 +1671,7 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static 
         digest = if file.digest_set { "set (the file's did not match)" } else { "kept" },
         structure_views = %views_text(&file.views),
         heap_structures = file.heap,
+        own_lighting = file.own_lighting,
         positions = if reads_positions(file) { "read" } else { "not read" },
         interface = %interface(host),
         "shader replaced"
@@ -1878,6 +2002,7 @@ mod tests {
             tsrv_shift_dword: None,
             tuavs: Vec::new(),
             interface: None,
+            own_lighting: false,
         }
     }
 
@@ -2113,6 +2238,7 @@ mod tests {
             bindings: Vec::new(),
             views: Vec::new(),
             interface: None,
+            own_lighting: false,
             heap: false,
             cbvs,
             srvs: Vec::new(),

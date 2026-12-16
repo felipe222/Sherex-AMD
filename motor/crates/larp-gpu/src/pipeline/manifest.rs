@@ -132,6 +132,11 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_LOG",
     "LARP_LOG_FILE",
     "LARP_CARD_TIMES",
+    // Sherex own lighting (Neo): diagnostics and the overlay's switch and folder.
+    "LARP_RT_INVENTORY",
+    "LARP_SHADER_NAMES",
+    "LARP_LIGHTING",
+    "LARP_LIGHTING_SHADERS",
     // Private recording paths, sample position and pacing have no effect
     // on translated title shaders or the pipeline descriptions they use.
     "LARP_CAPTURE",
