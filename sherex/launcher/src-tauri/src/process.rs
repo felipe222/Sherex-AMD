@@ -527,6 +527,10 @@ fn mark_shaders_prepared(config: &Config, root: &Path) {
 /// launcher's settings. The settings page's own launch keys (`SETTINGS` entries with an `env`,
 /// such as `LARP_RESOLUTION`) are managed too, through [`is_managed_larp_env`].
 const MANAGED_LARP_ENV_KEYS: &[&str] = &[
+    // Sherex AMD 2.5.28: "Luzes Sherex" (the own lighting).
+    "LARP_LIGHTING",
+    "LARP_AMBIENT",
+    "LARP_AMBIENT_LEVEL",
     "LARP_LOG",
     "LARP_GAME_DIR",
     "LARP_CACHE_DIR",
