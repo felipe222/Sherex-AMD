@@ -629,7 +629,9 @@ fn menu_lang(lang: &str) -> Option<&'static str> {
 
 // Keep the shader choice identical in offline preparation and play.
 fn stable_light(child: &mut Command, vram: usize, draw: Option<&str>, custom: bool) {
-    child.env("LARP_SUN_TILE_PACK", "0").env("LARP_SEND_AS_PREPARED", "0");
+    // Sherex: o envio enquanto prepara fica com o motor (ligado, como na Reclaim3). Desligado, a espera pela placa
+    // com RT foi de 8-10 para 26-31 ms por quadro numa RX 6600 8 GB (12,5 fps contra 17-21).
+    child.env("LARP_SUN_TILE_PACK", "0");
     if (4 << 30..9 << 30).contains(&vram) {
         let pct = draw.and_then(|s| s.strip_suffix('%')).and_then(|s| s.parse::<u32>().ok());
         if pct.is_none_or(|p| p > 40) && (!custom || pct == Some(50)) {
@@ -645,7 +647,7 @@ fn light4_uses_one_submission_and_respects_lower_draw_distance() {
         stable_light(&mut c, gb << 30, Some(draw), false);
         let val = |key: &str| c.get_envs().find(|(k,_)| *k == key).and_then(|(_,v)| v?.to_str());
         assert_eq!(val("LARP_SUN_TILE_PACK"), Some("0"));
-        assert_eq!(val("LARP_SEND_AS_PREPARED"), Some("0"));
+        assert_eq!(val("LARP_SEND_AS_PREPARED"), None);
         assert_eq!(val("LARP_DRAW_SCALE"), expected);
     }
 }
