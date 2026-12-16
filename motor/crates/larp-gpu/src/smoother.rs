@@ -50,7 +50,7 @@ pub(crate) fn preset(asked: u64, process: u64, physical: u64, amd: bool) -> u64 
         && (4 << 30..=8 << 30).contains(&process)
         && enabled()
     {
-        return asked.min((process * 3 / 8) & !0xffff);
+        return asked.min((process / 3) & !0xffff);
     }
     asked
 }
@@ -73,7 +73,7 @@ fn level(state: u8) -> u8 {
     }
 }
 
-fn enabled() -> bool {
+pub(crate) fn enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
         let on = std::env::var("LARP_SMOOTHER")
@@ -205,7 +205,7 @@ fn target_and_unknown_figures() {
     assert_eq!(preset(2800 << 20, budget, 8 << 30, false), 2800 << 20);
     assert_eq!(preset(2800 << 20, 0, 8 << 30, true), 2800 << 20);
     if enabled() {
-        assert_eq!(preset(2800 << 20, budget, 8 << 30, true), 2250 << 20);
+        assert_eq!(preset(2800 << 20, budget, 8 << 30, true), 2000 << 20);
     }
     // The squeeze shortens the empty-heap age as it climbs.
     assert_eq!(spare_idle_for(4, 5_000), 1_000);

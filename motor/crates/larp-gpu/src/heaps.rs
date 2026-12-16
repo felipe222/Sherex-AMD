@@ -168,7 +168,12 @@ fn heap_size_of(kind: Kind) -> u64 {
     } else {
         None
     };
-    selected_heap_size(kind, heap_size, card)
+    // Isolate general card buffers on small adapters. Keep upload,
+    // readback, shared and fixed RT tile heaps and explicit overrides intact.
+    selected_heap_size(kind, heap_size, card.or_else(|| {
+        (kind == Kind::Card && heap_size() == SMALL_CARD_HEAP && crate::smoother::enabled())
+            .then_some(MOST)
+    }))
 }
 
 impl Kind {

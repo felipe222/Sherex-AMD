@@ -202,6 +202,35 @@ fn refresh_look(l: &mut Look) {
     }
 }
 
+// Start with distant bands while there is still room. Keep the normal
+// raise and recovery timers and retain all emergency pressure levels.
+fn streaming_floor(f: &Figures, xefg: bool) -> u32 {
+    let native = f.pressure_floor();
+    if !xefg || f.budget == 0 || f.budget >= SHARE_UNDER {
+        return native;
+    }
+    let room = f.budget.saturating_sub(f.used);
+    native.max(if room <= 384 << 20 { 2 } else if room <= 640 << 20 { 1 } else { 0 })
+}
+
+#[test]
+fn sherex_prepares_distant_bands_before_an_xefg_overrun() {
+    let budget = 6208u64 << 20;
+    for (left, expected) in [(700, 0), (640, 1), (384, 2), (300, 2)] {
+        let f = Figures { budget, system: budget, used: budget - (left << 20) };
+        assert_eq!(streaming_floor(&f, true), expected);
+        assert_eq!(streaming_floor(&f, false), f.pressure_floor());
+        assert_eq!(adaptive_drop(expected, 3), 0);
+    }
+    let f = Figures { budget, system: budget, used: budget + 1 };
+    assert_eq!(streaming_floor(&f, true), MOST_PRESSURE);
+    assert_eq!(streaming_floor(&Figures { budget: 0, ..f }, true), 0);
+    assert_eq!(streaming_floor(&Figures { budget: SHARE_UNDER, used: SHARE_UNDER - (320 << 20), ..f }, true), 0);
+    let f = Figures { budget, system: budget, used: budget / 10 * 8 - UPSCALER_ROOM };
+    assert_eq!(placement_room_since(f, 0, true), 0);
+    assert_eq!(placement_room_since(f, 0, false), UPSCALER_ROOM);
+}
+
 /// A zero budget gives no pressure signal. Keep the raw sample for accounting.
 fn pressure_figures(card: Option<Figures>) -> Option<Figures> {
     card.filter(|f| f.budget != 0)
@@ -474,7 +503,9 @@ pub(crate) fn pressure_tick(frame: u64) {
     // Without a usable budget, keep the pool size and count real refusals.
     let next_budget = pressure_figures(card)
         .and_then(|f| crate::pager::elastic_tick(f.used, texture_heap_room(), f.target(), delta.budget));
-    let card_floor = card.as_ref().map_or(0, Figures::pressure_floor);
+    let card_floor = card.as_ref().map_or(0, |f| {
+        streaming_floor(f, crate::smoother::enabled() && crate::xefg::presents())
+    });
     let pool_milli = if budget == 0 { 0 } else { (u128::from(used) * 1000 / u128::from(budget)) as u64 };
     let shortage = shortage(refused, delta.space, budget, next_budget);
     if let Some(level) = p.step(Sample { refused: shortage, pool_milli, card_floor }) {
@@ -677,7 +708,9 @@ fn placement_cap(budget: u64, upscaler: bool) -> u64 {
 /// Whether Ray Reconstruction or frame generation is on, so takes card
 /// memory of its own ([`placement_cap`]).
 fn upscaler_on() -> bool {
-    crate::rr::ready() || crate::dlssfg::generated_each() > 0
+    // XeFG owns a separate swap chain. Its frames are absent from
+    // GENERATED_EACH, including during loading before the first interpolation.
+    crate::rr::ready() || crate::dlssfg::generated_each() > 0 || crate::xefg::presents()
 }
 
 /// Start checking for stranded texture memory once sampled use passes the

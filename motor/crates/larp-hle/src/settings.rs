@@ -517,7 +517,7 @@ pub fn load(path: PathBuf) {
     let mut opts = options(&path, &file);
     if sherex_standard() {
         sherex_startup(&mut opts);
-        println!("Sherex Reclaim 2: 1920x1080, FSR Quality, RT shadows and BVH low, distant and moving RT shadows off");
+        println!("Sherex Reclaim 3: 1920x1080, FSR Quality, RT shadows and BVH low, distant and moving RT shadows off");
     }
     for o in &opts {
         ours(o.def.target, o.written());
@@ -688,7 +688,7 @@ fn install(path: PathBuf, file: file::File, opts: Vec<Opt>) {
     );
     for o in opts.iter().filter(|o| matches!(o.def.target, Target::OutputSize { .. })) {
         let given = match &o.env {
-            Some((_, v)) => format!("{} from Sherex Reclaim 2", o.number(*v)),
+            Some((_, v)) => format!("{} from Sherex Reclaim 3", o.number(*v)),
             None => "the title's own, its saved setting".to_owned(),
         };
         println!("resolution     the title's output size this run: {given}");
