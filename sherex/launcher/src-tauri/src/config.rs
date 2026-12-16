@@ -110,6 +110,7 @@ pub struct LaunchOptions {
     /// that traced, with an empty top level); offered again in 1.16.28 as experimental, with the
     /// far instance (6 minutes without a hang on an RX 6600).
     pub rt_off: bool,
+    pub sherex_custom: bool,
     /// Sherex AMD: the alias pool's resources share more memory on the card
     /// (`LARP_ALIAS_OVERLAP_LIMIT=0`: 512 instead of ~1,330 MB on an 8 GB card), which can bring
     /// back bright coloured sparkles on glass, cars and water edges when the picture changes.
@@ -215,6 +216,7 @@ impl Default for LaunchOptions {
             update_channel: "stable".into(),
             exclusive_fullscreen: false,
             rt_off: false,
+            sherex_custom: false,
             vram_saver: false,
             water_fix: false,
             fill_screen: "stretch".into(),

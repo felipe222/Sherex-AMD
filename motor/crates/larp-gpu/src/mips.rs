@@ -644,6 +644,31 @@ pub(crate) struct Mips {
 
 static MIPS: RwLock<Option<Mips>> = RwLock::new(None);
 /// Lock-free mirror of `MIPS.store.kept_bytes` for frame-thread and worker checks.
+static LAST_DIRECT_RELEASE: AtomicU64 = AtomicU64::new(u64::MAX);
+
+fn direct_release(looked: Option<u64>, frame: u64, limit: u64, empty: bool) -> bool {
+    empty && limit == 0 && looked == Some(frame)
+}
+
+// Let newly freed texture slots serve incoming uploads first. Every fourth
+// frame remains available to consolidate holes during continuous travel.
+fn defer_relocation(frame: u64, released: u64) -> bool {
+    frame % 4 != 0 && frame.checked_sub(released).is_some_and(|age| age <= 1)
+}
+
+#[test]
+fn sherex_direct_release_is_frame_local_and_does_not_starve_compaction() {
+    assert!(direct_release(Some(9), 9, 0, true));
+    assert!(!direct_release(Some(8), 9, 0, true));
+    assert!(!direct_release(None, 9, 0, true));
+    assert!(!direct_release(Some(9), 9, 1, true));
+    assert!(!direct_release(Some(9), 9, 0, false));
+    assert!(!defer_relocation(1, u64::MAX));
+    assert!(defer_relocation(10, 9));
+    assert!(!defer_relocation(11, 9));
+    assert_eq!((0..120).filter(|&f| !defer_relocation(f, f)).count(), 30);
+}
+
 static KEPT_BYTES: AtomicU64 = AtomicU64::new(0);
 
 fn sync_kept_bytes(m: &Mips) {
@@ -2550,6 +2575,19 @@ impl Store {
             self.by_name.remove(&name);
             return;
         };
+        // Only the final user reaches here. The first release each frame
+        // still samples pressure and prunes completed retirement records.
+        // Bypass both BTreeMap operations when trim would drop it immediately.
+        let frame = crate::frame::current();
+        if direct_release(self.looked, frame, self.limit, self.kept.is_empty())
+            && crate::smoother::level_now() == 4
+        {
+            self.by_name.remove(&name);
+            add(KEPT_ENTERED, 1);
+            self.retire_bytes(frame, bytes);
+            LAST_DIRECT_RELEASE.store(frame, Relaxed);
+            return;
+        }
         self.tick += 1;
         (s.since, s.bytes) = (self.tick, bytes);
         self.kept.insert(self.tick, name);
@@ -2643,12 +2681,16 @@ impl Store {
     fn drop_named(&mut self, frame: u64, name: Name) -> Option<u64> {
         let s = self.by_name.remove(&name)?;
         self.kept_bytes = self.kept_bytes.saturating_sub(s.bytes);
-        self.note_drop(crate::host::started(), frame, s.bytes);
-        add(DROPPED, 1);
-        add(DROPPED_BYTES, s.bytes);
-        crate::cardmem::add(crate::cardmem::KEPT_DROPPED, 1);
-        crate::cardmem::add(crate::cardmem::KEPT_DROPPED_BYTES, s.bytes);
+        self.retire_bytes(frame, s.bytes);
         Some(s.bytes)
+    }
+
+    fn retire_bytes(&mut self, frame: u64, bytes: u64) {
+        self.note_drop(crate::host::started(), frame, bytes);
+        add(DROPPED, 1);
+        add(DROPPED_BYTES, bytes);
+        crate::cardmem::add(crate::cardmem::KEPT_DROPPED, 1);
+        crate::cardmem::add(crate::cardmem::KEPT_DROPPED_BYTES, bytes);
     }
 }
 

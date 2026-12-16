@@ -514,7 +514,11 @@ pub fn load(path: PathBuf) {
         }
     };
     let file = file::File::parse(&text);
-    let opts = options(&path, &file);
+    let mut opts = options(&path, &file);
+    if sherex_standard() {
+        sherex_startup(&mut opts);
+        println!("Sherex Reclaim 2: 1920x1080, FSR Quality, RT shadows and BVH low, distant and moving RT shadows off");
+    }
     for o in &opts {
         ours(o.def.target, o.written());
         if o.def.key == "frame_rate" {
@@ -523,6 +527,69 @@ pub fn load(path: PathBuf) {
         }
     }
     install(path, file, opts);
+}
+
+// Applied to the runtime copy on every game launch. Leave the user's file,
+// offline shader preparation and explicit FG compatibility switches alone.
+fn sherex_startup(opts: &mut [Opt]) {
+    let fg_override = opts.iter().any(|o| {
+        matches!(o.def.key, "frame_generation" | "frame_generator") && o.env.is_some()
+    });
+    for o in opts {
+        let choice = match o.def.key {
+            "resolution" => "1920x1080",
+            "rt_directional_shadows" | "rt_local_shadows" | "bvh_quality" => "low",
+            "rt_lod_light_shadows" | "rt_dynamic_shadows" => "off",
+            "upscaler" => "fsr",
+            "upscaler_mode" => "quality",
+            "scaling_mode" => "1/1",
+            "frame_generator" if !fg_override => "xess",
+            "frame_generation" if !fg_override => "2x",
+            _ => continue,
+        };
+        let Some(index) = o.def.choices.iter().position(|c| c.text == choice) else {
+            tracing::warn!(key = o.def.key, choice, "Sherex profile choice unavailable");
+            continue;
+        };
+        if o.def.at_launch() {
+            o.env = Some((choice.into(), o.def.choices[index].value));
+        } else {
+            o.env = None;
+            o.wanted = Some(index);
+            o.running = Some(index);
+        }
+    }
+}
+
+#[test]
+fn sherex_profile_is_consistent_on_clean_and_upgraded_installs() {
+    for text in ["", "rt_local_shadows = ultra\nrt_directional_shadows = high\nbvh_quality = ultra\nrt_dynamic_shadows = on\nrt_lod_light_shadows = on\nupscaler = off\ntexture_detail = full"] {
+        let mut opts = options(Path::new("settings.ini"), &file::File::parse(text));
+        for o in &mut opts {
+            o.env = None;
+            if o.def.key == "resolution" {
+                o.env = Some(("3840x2160".into(), o.def.choices.iter().find(|c| c.text == "3840x2160").unwrap().value));
+            }
+        }
+        let detail = opts.iter().find(|o| o.def.key == "texture_detail").unwrap().written();
+        sherex_startup(&mut opts);
+        for (key, expected) in [
+            ("resolution", "1920x1080"), ("rt_local_shadows", "low"),
+            ("rt_directional_shadows", "low"), ("rt_dynamic_shadows", "off"),
+            ("rt_lod_light_shadows", "off"), ("bvh_quality", "low"),
+            ("upscaler", "fsr"), ("upscaler_mode", "quality"), ("scaling_mode", "1/1"),
+            ("frame_generation", "2x"), ("frame_generator", "xess"),
+        ] {
+            let o = opts.iter().find(|o| o.def.key == key).unwrap();
+            let c = o.def.choices.iter().find(|c| c.text == expected).unwrap();
+            assert_eq!(o.written(), Some(c.value), "{key}");
+        }
+        assert_eq!(opts.iter().find(|o| o.def.key == "texture_detail").unwrap().written(), detail);
+        let fg = opts.iter_mut().find(|o| o.def.key == "frame_generation").unwrap();
+        fg.env = Some(("off".into(), 0.0));
+        sherex_startup(&mut opts);
+        assert_eq!(opts.iter().find(|o| o.def.key == "frame_generation").unwrap().written(), Some(0.0));
+    }
 }
 
 /// The last valid file choice wins, with environment overrides taking
@@ -616,12 +683,12 @@ fn install(path: PathBuf, file: file::File, opts: Vec<Opt>) {
         if fixed.is_empty() {
             String::new()
         } else {
-            format!("; fixed by the environment: {}", fixed.join(", "))
+            format!("; fixed at startup: {}", fixed.join(", "))
         }
     );
     for o in opts.iter().filter(|o| matches!(o.def.target, Target::OutputSize { .. })) {
         let given = match &o.env {
-            Some((_, v)) => format!("{} from {}", o.number(*v), o.def.env.unwrap_or_default()),
+            Some((_, v)) => format!("{} from Sherex Reclaim 2", o.number(*v)),
             None => "the title's own, its saved setting".to_owned(),
         };
         println!("resolution     the title's output size this run: {given}");
@@ -1164,31 +1231,18 @@ fn capped_size(w: u32, h: u32, cap: (u32, u32)) -> Option<(u32, u32)> {
         .then(|| listed_within(cap_w.min(w), cap_h.min(h)))
 }
 
-/// Sherex AMD: the largest output this run may make, so the title's own saved
-/// size cannot come back as 4K on a 1080p screen whenever the settings file
-/// has no `resolution` key (`LARP_MAX_OUTPUT`; `0`/`off` lifts the cap; unset:
-/// the size asked for in `LARP_RESOLUTION`, else 1920x1080).
+fn sherex_standard() -> bool {
+    !std::env::var("SHEREX_PROFILE").is_ok_and(|v| v == "custom")
+}
+
+/// Match the launcher while keeping the custom resolution available.
 fn output_cap() -> (u32, u32) {
-    static CAP: std::sync::OnceLock<(u32, u32)> = std::sync::OnceLock::new();
-    *CAP.get_or_init(|| {
-        let parse = |text: &str| {
-            let (w, h) = text.trim().split_once(['x', 'X'])?;
-            let (w, h) = (w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?);
-            (w >= 320 && h >= 200).then_some((w, h))
-        };
-        if let Ok(asked) = std::env::var("LARP_MAX_OUTPUT") {
-            if matches!(asked.trim().to_ascii_lowercase().as_str(), "0" | "off" | "none" | "no") {
-                return (0, 0);
-            }
-            if let Some(size) = parse(&asked) {
-                return size;
-            }
-        }
-        match std::env::var("LARP_RESOLUTION").ok().as_deref().and_then(parse) {
-            Some(size) => size,
-            None => (1920, 1080),
-        }
-    })
+    if !sherex_standard() {
+        return std::env::var("LARP_RESOLUTION").ok()
+            .and_then(|s| larp_game::settings::output_choice(&s))
+            .unwrap_or((1920, 1080));
+    }
+    (1920, 1080)
 }
 
 /// Retail b99f876b: the UI plane (the video settings' `uiOverlay` +0x638 and

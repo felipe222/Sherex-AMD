@@ -1,0 +1,716 @@
+diff --git a/launcher/package.json b/launcher/package.json
+index b20f590..1fbe83b 100644
+--- a/launcher/package.json
++++ b/launcher/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "larp-launcher",
+-  "version": "2.4.28",
++  "version": "2.5.28",
+   "private": true,
+   "type": "module",
+   "scripts": {
+diff --git a/launcher/src-tauri/Cargo.lock b/launcher/src-tauri/Cargo.lock
+index e542598..f334c7a 100644
+--- a/launcher/src-tauri/Cargo.lock
++++ b/launcher/src-tauri/Cargo.lock
+@@ -3154,7 +3154,7 @@ dependencies = [
+ 
+ [[package]]
+ name = "sherex-launcher"
+-version = "2.4.28"
++version = "2.5.28"
+ dependencies = [
+  "anyhow",
+  "reqwest 0.12.28",
+diff --git a/launcher/src-tauri/Cargo.toml b/launcher/src-tauri/Cargo.toml
+index f682814..ce06ae0 100644
+--- a/launcher/src-tauri/Cargo.toml
++++ b/launcher/src-tauri/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "sherex-launcher"
+-version = "2.4.28"
++version = "2.5.28"
+ edition = "2024"
+ 
+ [workspace]
+diff --git a/launcher/src-tauri/build.rs b/launcher/src-tauri/build.rs
+index fb49c9c..19e27c6 100644
+--- a/launcher/src-tauri/build.rs
++++ b/launcher/src-tauri/build.rs
+@@ -1,33 +1,8 @@
+ use std::{env, fs, path::PathBuf};
+ 
+ fn emit_shipped_shaders() {
+-    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
+-    // Sherex AMD: the shipped set is the larp AMD replacement shaders (`shaders/replace-amd`,
+-    // built into `shader-replace-amd-wide/`), never VODKA's own (NVIDIA) `shaders/replace`: those
+-    // are what an install holds, and anything else in that folder is a foreign pack.
+-    let shaders_dir = manifest_dir.join("../../shaders/replace-amd");
+-    println!("cargo:rerun-if-changed={}", shaders_dir.display());
+-
+-    let mut names: Vec<String> = Vec::new();
+-    if let Ok(entries) = fs::read_dir(&shaders_dir) {
+-        for entry in entries.flatten() {
+-            let path = entry.path();
+-            if !path.is_file() {
+-                continue;
+-            }
+-            let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+-                continue;
+-            };
+-            let shipped = match ext.to_ascii_lowercase().as_str() {
+-                "hlsl" => path.with_extension("dxil"),
+-                "views" | "interface" => path,
+-                _ => continue,
+-            };
+-            if let Some(name) = shipped.file_name().and_then(|n| n.to_str()) {
+-                names.push(name.to_ascii_lowercase());
+-            }
+-        }
+-    }
++    println!("cargo:rerun-if-changed=shaders-076.txt");
++    let mut names: Vec<String> = include_str!("shaders-076.txt").lines().map(str::to_owned).collect();
+     names.sort();
+     names.dedup();
+ 
+diff --git a/launcher/src-tauri/shaders-076.txt b/launcher/src-tauri/shaders-076.txt
+new file mode 100644
+index 0000000..f3bc348
+--- /dev/null
++++ b/launcher/src-tauri/shaders-076.txt
+@@ -0,0 +1,181 @@
++002e93a6cc2aa355.compute.dxil
++002e93a6cc2aa355.compute.interface
++002e93a6cc2aa355.compute.views
++02737aba304c298a.compute.dxil
++02737aba304c298a.compute.views
++07c93bfb77fecebb.compute.dxil
++07c93bfb77fecebb.compute.interface
++07c93bfb77fecebb.compute.views
++07fb4c723c4241ed.compute.dxil
++0873f80dd84a3c5c.compute.dxil
++0873f80dd84a3c5c.compute.views
++08e50a381bf0a55d.compute.dxil
++08e50a381bf0a55d.compute.views
++0908c3a85098c08c.compute.dxil
++0aa7934094794dbf.compute.dxil
++0e64f14fae060d04.compute.dxil
++0e64f14fae060d04.compute.interface
++0e64f14fae060d04.compute.views
++0f9382de73901605.compute.dxil
++0f9382de73901605.compute.views
++0fa0a1fcb90a8d21.compute.dxil
++0fa0a1fcb90a8d21.compute.views
++1250dc0656b3c091.compute.dxil
++1250dc0656b3c091.compute.views
++136986812880cead.compute.dxil
++17829ac71aab4e8d.compute.dxil
++17829ac71aab4e8d.compute.views
++191ecaed66eea3b1.compute.dxil
++1aa247ed3653b616.compute.dxil
++1f1fbd86759b3da2.compute.dxil
++221925bf9ed4e06e.compute.dxil
++221925bf9ed4e06e.compute.views
++22f3f0f74693bff9.compute.dxil
++22f3f0f74693bff9.compute.views
++2561af9577c47289.compute.dxil
++2dc364df5d3278b8.compute.cbvs
++2dc364df5d3278b8.compute.dxil
++2dc364df5d3278b8.compute.srvs
++2dc364df5d3278b8.compute.tsrvs
++2dc364df5d3278b8.compute.tuavs
++306e8053bb5c7b83.compute.dxil
++306e8053bb5c7b83.compute.views
++32ed072b9f845048.compute.dxil
++32ed072b9f845048.compute.views
++34fb51b8a0312e82.compute.cbvs
++34fb51b8a0312e82.compute.dxil
++34fb51b8a0312e82.compute.srvs
++34fb51b8a0312e82.compute.tsrvs
++34fb51b8a0312e82.compute.tuavs
++3592426e3e9142d8.compute.dxil
++3592426e3e9142d8.compute.views
++36f04a4ed0ad1d9b.compute.dxil
++36f04a4ed0ad1d9b.compute.views
++381ef16494cc782d.compute.dxil
++381ef16494cc782d.compute.views
++3adb6fc86da11a5b.compute.dxil
++3adb6fc86da11a5b.compute.views
++3d121c93c7f9a057.compute.dxil
++3d121c93c7f9a057.compute.views
++41d9434155880e8a.compute.dxil
++41d9434155880e8a.compute.views
++43ce3255529b200a.compute.dxil
++43ce3255529b200a.compute.views
++47c46db387f30d7e.compute.dxil
++47c46db387f30d7e.compute.views
++4e816e1ef600ddcf.compute.dxil
++4e816e1ef600ddcf.compute.views
++51ada146938b49a2.compute.dxil
++51ada146938b49a2.compute.views
++534b3645dd344ab2.compute.dxil
++534b3645dd344ab2.compute.views
++559d9f0184e15fe3.compute.dxil
++559d9f0184e15fe3.compute.views
++5f13c9550dc4ab39.compute.dxil
++5f13c9550dc4ab39.compute.views
++645f920002a6a43f.compute.dxil
++645f920002a6a43f.compute.views
++6871d6e4b3ac9a10.compute.dxil
++693d1d787d4a22eb.compute.dxil
++693d1d787d4a22eb.compute.views
++6d7fe7745ab9c6d8.compute.dxil
++6d7fe7745ab9c6d8.compute.views
++7c1419b5888b6d38.compute.dxil
++7c649c422f6208e4.pixel.dxil
++7ec122fc9eedf367.compute.dxil
++7ec122fc9eedf367.compute.views
++813783478ebb80e6.compute.dxil
++813783478ebb80e6.compute.views
++881646f629ed5b13.compute.dxil
++881646f629ed5b13.compute.views
++8e5d070d8d4793ea.compute.dxil
++8e5d070d8d4793ea.compute.views
++926c46bab3b86bd6.compute.dxil
++940c2635dc1312f4.compute.cbvs
++940c2635dc1312f4.compute.dxil
++940c2635dc1312f4.compute.srvs
++940c2635dc1312f4.compute.tsrvs
++940c2635dc1312f4.compute.tuavs
++96ccb14ef981fd85.compute.dxil
++96ccb14ef981fd85.compute.interface
++96ccb14ef981fd85.compute.views
++9701445db7a7e2f9.compute.dxil
++9701445db7a7e2f9.compute.views
++9ac4b1d124bf5473.compute.dxil
++9ac4b1d124bf5473.compute.views
++9ad3577822ed8af2.compute.dxil
++9ad3577822ed8af2.compute.views
++a10179ab7eda0dc3.compute.dxil
++a1b20bc47e3c9597.compute.dxil
++a1b20bc47e3c9597.compute.views
++a1bf269d5b19f025.compute.dxil
++a25ed0e3d4d521ba.compute.dxil
++a41f0b553a07e79d.compute.dxil
++a41f0b553a07e79d.compute.views
++a74a0746279f960d.compute.dxil
++a74a0746279f960d.compute.views
++a96bb7e19625fc8d.compute.dxil
++a96bb7e19625fc8d.compute.views
++aeb93e0888250bd3.compute.dxil
++aeb93e0888250bd3.compute.views
++afeea48bbb9913ad.compute.dxil
++afeea48bbb9913ad.compute.views
++b0f711280e298008.compute.dxil
++b0f711280e298008.compute.views
++b1317a69b11072be.compute.dxil
++b1e1f8b58b12a8bb.compute.dxil
++b1e1f8b58b12a8bb.compute.views
++b1eb5db361c10621.compute.dxil
++b58eb3ca6ee46427.compute.dxil
++b58eb3ca6ee46427.compute.views
++b8f3f7979d6bbc50.compute.dxil
++b96880482a17f632.compute.dxil
++be1e7049f0bd75d0.compute.dxil
++be1e7049f0bd75d0.compute.views
++be59cd593738e557.compute.dxil
++be59cd593738e557.compute.views
++c07823591d4c66c0.compute.dxil
++c2d3fdeffa839418.compute.dxil
++c2d3fdeffa839418.compute.views
++c3f65a5eb6b8cbb3.pixel.dxil
++c4183d3cbee28e8e.compute.dxil
++c44697c4f620d86e.compute.dxil
++c44697c4f620d86e.compute.views
++ca91c1392fd098a4.compute.dxil
++ca91c1392fd098a4.compute.views
++caf96a3229145fa6.compute.dxil
++caf96a3229145fa6.compute.views
++d3c330847c597f3c.compute.dxil
++d50c03da6d935d87.compute.dxil
++d50c03da6d935d87.compute.views
++d5f6125b52723fc9.compute.dxil
++d5f6125b52723fc9.compute.views
++d72397c79be4bd1a.compute.dxil
++dbdbf36298727135.compute.dxil
++dbdbf36298727135.compute.interface
++dbdbf36298727135.compute.views
++e4a9f58e3acfcf7b.compute.dxil
++e4a9f58e3acfcf7b.compute.interface
++e8c962358d862e3f.compute.dxil
++e8c962358d862e3f.compute.views
++e9c39e7efe3c508d.compute.dxil
++e9c39e7efe3c508d.compute.views
++eae3498e6553afa8.compute.dxil
++ecbdc68c0c21db6f.compute.dxil
++f0c91b4d2578f5bf.compute.cbvs
++f0c91b4d2578f5bf.compute.dxil
++f0c91b4d2578f5bf.compute.srvs
++f0c91b4d2578f5bf.compute.tsrvs
++f0c91b4d2578f5bf.compute.tuavs
++f22a76fcb967ee59.compute.dxil
++f22a76fcb967ee59.compute.views
++f607780aa8e502d0.compute.dxil
++f607780aa8e502d0.compute.views
++f656e96a62bb116b.compute.dxil
++f656e96a62bb116b.compute.views
++f76abe011ea678b3.compute.dxil
++f76abe011ea678b3.compute.views
++fb515ca95d694c18.compute.dxil
++fb515ca95d694c18.compute.views
++ffd9788ba9fec033.compute.dxil
++ffd9788ba9fec033.compute.views
+diff --git a/launcher/src-tauri/src/config.rs b/launcher/src-tauri/src/config.rs
+index 8c8871e..61f7b3b 100644
+--- a/launcher/src-tauri/src/config.rs
++++ b/launcher/src-tauri/src/config.rs
+@@ -110,6 +110,7 @@ pub struct LaunchOptions {
+     /// that traced, with an empty top level); offered again in 1.16.28 as experimental, with the
+     /// far instance (6 minutes without a hang on an RX 6600).
+     pub rt_off: bool,
++    pub sherex_custom: bool,
+     /// Sherex AMD: the alias pool's resources share more memory on the card
+     /// (`LARP_ALIAS_OVERLAP_LIMIT=0`: 512 instead of ~1,330 MB on an 8 GB card), which can bring
+     /// back bright coloured sparkles on glass, cars and water edges when the picture changes.
+@@ -215,6 +216,7 @@ impl Default for LaunchOptions {
+             update_channel: "stable".into(),
+             exclusive_fullscreen: false,
+             rt_off: false,
++            sherex_custom: false,
+             vram_saver: false,
+             water_fix: false,
+             fill_screen: "stretch".into(),
+diff --git a/launcher/src-tauri/src/pcsetup.rs b/launcher/src-tauri/src/pcsetup.rs
+index 41a6247..c338041 100644
+--- a/launcher/src-tauri/src/pcsetup.rs
++++ b/launcher/src-tauri/src/pcsetup.rs
+@@ -569,6 +569,8 @@ pub struct ShaderPackAudit {
+ 
+ /// Resolves the active `shader-replace` directory the same way `process.rs` does.
+ pub fn resolve_shader_replace_dir(config: &Config, root: &Path) -> Option<PathBuf> {
++    let current = root.join("shader-replace");
++    if root.join("sherex-076.marker").is_file() { return Some(current); }
+     if !config.paths.shader_replace.as_os_str().is_empty() {
+         return config.paths.shader_replace.is_dir().then(|| config.paths.shader_replace.clone());
+     }
+diff --git a/launcher/src-tauri/src/process.rs b/launcher/src-tauri/src/process.rs
+index 2ff3b3d..0572e89 100644
+--- a/launcher/src-tauri/src/process.rs
++++ b/launcher/src-tauri/src/process.rs
+@@ -469,6 +469,22 @@ fn core_exe(config: &Config, root: &Path) -> PathBuf {
+     if nvidia_core(root) { root.join(NVIDIA_EXE) } else { config.paths.larp_exe.clone() }
+ }
+ 
++// The old launcher persisted 8 even on six-core systems. Let 0.7.6
++// size the pool there unless the user selects a lower count or opts out.
++fn use_native_workers(logical: usize, saved: u8, force: bool) -> bool {
++    (1..=12).contains(&logical) && saved == 8 && !force
++}
++
++#[test]
++fn sherex_worker_policy() {
++    assert!(use_native_workers(12, 8, false));
++    assert!(!use_native_workers(12, 8, true));
++    assert!(!use_native_workers(12, 5, false));
++    assert!(!use_native_workers(16, 8, false));
++    assert!(!use_native_workers(0, 8, false));
++}
++
++
+ /// Sherex AMD 1.17: the replacement shaders of the core this PC runs. AMD: the folder set in
+ /// Settings while it exists, else `shader-replace-amd-wide` beside vodka.exe (the larp AMD ones,
+ /// built for AMD's 2,097,152-view heap). NVIDIA: `shader-replace-nvidia` (VODKA's, built for
+@@ -478,6 +494,8 @@ fn shader_dir(config: &Config, root: &Path) -> Option<PathBuf> {
+         let dir = root.join(NVIDIA_SHADERS);
+         return dir.is_dir().then_some(dir);
+     }
++    let current = root.join("shader-replace");
++    if root.join("sherex-076.marker").is_file() { return Some(current); }
+     [config.paths.shader_replace.clone(), root.join("shader-replace-amd-wide")]
+         .into_iter()
+         .find(|path| !path.as_os_str().is_empty() && path.is_dir())
+@@ -604,7 +622,35 @@ fn menu_lang(lang: &str) -> Option<&'static str> {
+     }
+ }
+ 
++fn effective_profile(config: &Config) -> Config {
++    let mut result = config.clone();
++    let launch = &mut result.launch;
++    if !launch.sherex_custom {
++        launch.resolution = "1920x1080".into();
++        launch.rt_off = false;
++        launch.ultrawide = false;
++        launch.use_mfg_unlocker = false;
++        launch.xemfg_nvidia = false;
++    }
++    result
++}
++
++#[test]
++fn sherex_profile_defaults_and_round_trip() {
++    let mut old: Config = serde_json::from_str(r#"{"launch":{"resolution":"3840x2160","rtOff":true,"useMfgUnlocker":true}}"#).unwrap();
++    assert!(!Config::default().launch.sherex_custom);
++    let standard = effective_profile(&old);
++    assert_eq!(standard.launch.resolution, "1920x1080");
++    assert!(!standard.launch.rt_off && !standard.launch.use_mfg_unlocker);
++    old.launch.sherex_custom = true;
++    let restored: Config = serde_json::from_str(&serde_json::to_string(&old).unwrap()).unwrap();
++    assert_eq!(effective_profile(&restored), old);
++    assert_eq!(old.launch.resolution, "3840x2160");
++}
++
+ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> {
++    let effective = effective_profile(config);
++    let config = &effective;
+     let paths = &config.paths;
+     ensure!(
+         !config::is_launcher_exe(&paths.larp_exe),
+@@ -665,7 +711,8 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command>
+ 
+     config::validate_path("bindings", &paths.bindings)?;
+     let data = config::data_dir(&paths.data_dir)?;
+-    if kind == Kind::Play {
++    child.env("SHEREX_PROFILE", if config.launch.sherex_custom { "custom" } else { "standard" });
++    if kind == Kind::Play && config.launch.sherex_custom {
+         apply_sherex_settings(&data, &config.launch);
+     }
+     child.env("LARP_DATA_DIR", data);
+@@ -715,7 +762,13 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command>
+     child.env("LARP_OVERLAY_THEME", overlay_theme_env(&config.theme));
+ 
+     let launch = &config.launch;
+-    let saved_settings = crate::settings::load(&paths.data_dir).unwrap_or_default();
++    let mut saved_settings = crate::settings::load(&paths.data_dir).unwrap_or_default();
++    if !launch.sherex_custom {
++        saved_settings.insert("upscaler".into(), "fsr".into());
++        saved_settings.insert("upscaler_mode".into(), "quality".into());
++        saved_settings.insert("frame_generator".into(), "xess".into());
++        saved_settings.insert("frame_generation".into(), "2x".into());
++    }
+     // Sherex AMD 2.0.29: Series S has no Native (DLAA) upscaler mode: the title stops at its start
+     // (0x80000003 at +0x2219650; 10 games in the players' logs of 13-14/12, the same player again and
+     // again). The F10 setting goes to Quality before the game reads it, instead of the crash.
+@@ -919,6 +972,19 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command>
+         }
+     }
+     sherex_amd_env(&mut child, launch, nvidia_core(root));
++    if !nvidia_core(root) && root.join("sherex-076.marker").is_file() {
++        let force = std::env::var("SHEREX_KEEP_WORKERS").as_deref() == Ok("1");
++        if use_native_workers(crate::hardware::detect().logical_cores(), launch.subrender_workers, force) {
++            child.env_remove("LARP_SUBRENDER_WORKERS");
++        }
++        // Replay the full known pipeline list at startup, even for old lazy profiles.
++        child.env("LARP_LAZY_PIPELINES", "0");
++        // Let the new engine size its queues and select FSR by adapter.
++        for key in ["LARP_DSTORAGE_WORKERS", "LARP_SEND_AS_PREPARED_MIN_WEIGHT",
++                    "LARP_SEND_AS_PREPARED", "LARP_FSR_VERSION", "LARP_RT_FAST_TRACE"] {
++            child.env_remove(key);
++        }
++    }
+     if kind == Kind::Shaders {
+         return Ok(child);
+     }
+@@ -1704,10 +1770,7 @@ impl Runner {
+                 if seed.is_file() {
+                     first.env("LARP_PIPELINE_SEED", &seed);
+                 }
+-                first
+-                    .arg("prepare-shaders")
+-                    .arg(&config.paths.game_dir)
+-                    .arg("--pipelines");
++                first.arg("prepare-shaders").arg(&config.paths.game_dir).arg("--pipelines");
+             }
+             Kind::Profile => {
+                 first.arg("nvprofile");
+diff --git a/launcher/src-tauri/src/updater.rs b/launcher/src-tauri/src/updater.rs
+index 26abc4e..16412fb 100644
+--- a/launcher/src-tauri/src/updater.rs
++++ b/launcher/src-tauri/src/updater.rs
+@@ -1108,8 +1108,8 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
+     let first = iter.next()?.as_os_str().to_str()?;
+     let second = iter.next();
+     match (first, second) {
+-        ("vodka.exe" | crate::process::NVIDIA_EXE | LAUNCHER_EXE | "LEIA-ME.txt" | "JOGAR-sem-launcher.cmd" | MANIFEST, None) => Some(clean),
+-        (SHADER_DIR | "D3D12" | "fsr" | "xess" | "licencas", Some(_)) => Some(clean),
++        ("vodka.exe" | crate::process::NVIDIA_EXE | LAUNCHER_EXE | "sherex-076.marker" | "LEIA-ME.txt" | "JOGAR-sem-launcher.cmd" | MANIFEST, None) => Some(clean),
++        (SHADER_DIR | "shader-replace" | "D3D12" | "fsr" | "xess" | "licencas", Some(_)) => Some(clean),
+         (dir, Some(_)) if LATE_DIRS.iter().any(|late| dir.eq_ignore_ascii_case(late)) => Some(clean),
+         (crate::process::NVIDIA_SHADERS, Some(_)) => Some(clean),
+         _ => None,
+@@ -1619,6 +1619,8 @@ mod tests {
+             for (name, body) in [
+                 ("vodka.exe", "NEW-CORE"),
+                 ("sherex-launcher.exe", "NEW-LAUNCHER"),
++                ("sherex-076.marker", "076"),
++                ("shader-replace/0123456789abcdef.compute.dxil", "CURRENT"),
+                 ("LEIA-ME.txt", "LEIA"),
+                 ("shader-replace-amd-wide/0123456789abcdef.compute.dxil", "SHADER"),
+                 ("D3D12/D3D12Core.dll", "AGILITY"),
+@@ -1642,6 +1644,8 @@ mod tests {
+         assert!(installed_vodka);
+         assert_eq!(launcher.as_deref(), Some(b"NEW-LAUNCHER".as_slice()));
+         assert_eq!(fs::read(root.join("vodka.exe")).unwrap(), b"NEW-CORE");
++        assert_eq!(fs::read(root.join("sherex-076.marker")).unwrap(), b"076");
++        assert_eq!(fs::read(root.join("shader-replace/0123456789abcdef.compute.dxil")).unwrap(), b"CURRENT");
+         assert_eq!(fs::read(root.join("LEIA-ME.txt")).unwrap(), b"LEIA");
+         assert_eq!(fs::read(root.join("D3D12/D3D12Core.dll")).unwrap(), b"AGILITY");
+         assert_eq!(fs::read(root.join("fsr/amd_fidelityfx_loader_dx12.dll")).unwrap(), b"FSR");
+@@ -1687,7 +1691,12 @@ mod tests {
+         for must in ["vodka.exe", "LEIA-ME.txt", "D3D12/D3D12Core.dll", "fsr/amd_fidelityfx_loader_dx12.dll"] {
+             assert!(dir.path().join(must).is_file(), "{must} missing");
+         }
+-        assert!(fs::read_dir(dir.path().join(SHADER_DIR)).unwrap().count() > 100);
++        let shaders = if dir.path().join("sherex-076.marker").is_file() {
++            "shader-replace"
++        } else {
++            SHADER_DIR
++        };
++        assert!(fs::read_dir(dir.path().join(shaders)).unwrap().count() > 100);
+         assert_eq!(fs::read(dir.path().join("launcher-config.json")).unwrap(), b"{}");
+         let tops: Vec<_> = fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+         println!("{tops:?}");
+diff --git a/launcher/src-tauri/tauri.conf.json b/launcher/src-tauri/tauri.conf.json
+index 2032678..95fe8f7 100644
+--- a/launcher/src-tauri/tauri.conf.json
++++ b/launcher/src-tauri/tauri.conf.json
+@@ -1,7 +1,7 @@
+ {
+   "$schema": "https://schema.tauri.app/config/2",
+   "productName": "Sherex AMD",
+-  "version": "2.4.28",
++  "version": "2.5.28",
+   "identifier": "app.sherex.amd",
+   "build": {
+     "beforeDevCommand": "pnpm dev",
+@@ -13,7 +13,7 @@
+     "windows": [{
+       "label": "main",
+       "create": false,
+-      "title": "Sherex AMD 2.4.28 (base VODKA 0.7.0)",
++      "title": "Sherex AMD 2.5.28 (base VODKA 0.7.6)",
+       "decorations": false,
+       "width": 1040,
+       "height": 700,
+diff --git a/launcher/src/main.ts b/launcher/src/main.ts
+index 508f1be..8dec95f 100644
+--- a/launcher/src/main.ts
++++ b/launcher/src/main.ts
+@@ -127,7 +127,7 @@ const TITLE_CASE: Values = {
+ 
+ const MAX_LOG_LINES = 8000
+ /** Sherex AMD: the VODKA release this Sherex build's engine is based on. */
+-const VODKA_BASE = '0.7.0'
++const VODKA_BASE = '0.7.6'
+ const app = document.querySelector<HTMLDivElement>('#app')!
+ 
+ /* Application State */
+@@ -571,6 +571,10 @@ function flushSettingWrites(flashLabel?: string): Promise<void> {
+ }
+ 
+ function saveTitleSetting(key: string, nextValue: string, label?: string, debounceMs = 0): void {
++  if (!config.launch.sherexCustom && (RT_KEYS.has(key) || ['upscaler', 'upscaler_mode', 'scaling_mode', 'frame_generation', 'frame_generator'].includes(key))) {
++    config.launch.sherexCustom = true
++    void saveConfig(t('Custom', 'Personalizado')).catch(() => undefined)
++  }
+   if (nextValue === 'default') delete values[key]
+   else values[key] = nextValue
+   pendingSettingWrites[key] = nextValue
+@@ -726,7 +730,8 @@ function updateTopbarLiveChip(): void {
+         const fpsPart = telemetry.fps != null ? ` · ${telemetry.fps.toFixed(0)} FPS` : ''
+         label.textContent = `Running ${elapsed}${fpsPart}`
+       } else if (process.kind === 'shaders') {
+-        const pct =
++        const partial = scan076(process.message)
++        const pct = partial ? " · " + partial.pct + "%*" :
+           process.done != null && process.total != null && process.total > 0
+             ? ` ${Math.round((Math.min(process.done, process.total) / process.total) * 100)}%`
+             : ''
+@@ -796,7 +801,8 @@ function updateChrome(): void {
+         const elapsed = telemetry.startedAt ? formatDuration(Date.now() - telemetry.startedAt) : '00:00'
+         statusText.textContent = `Running · ${elapsed}`
+       } else if (process.kind === 'shaders') {
+-        const pct =
++        const partial = scan076(process.message)
++        const pct = partial ? " · " + partial.pct + "%*" :
+           process.done != null && process.total != null && process.total > 0
+             ? ` · ${Math.round((Math.min(process.done, process.total) / process.total) * 100)}%`
+             : ''
+@@ -1007,6 +1013,15 @@ function updateHeroLiveReadout(): void {
+   }
+ }
+ 
++function scan076(message: string) {
++  const m = /files scanned:\s*(\d+),\s*unique shaders:\s*(\d+),\s*processed:\s*(\d+)/i.exec(message)
++  if (!m) return null
++  const files = Number(m[1]), unique = Number(m[2]), processed = Number(m[3])
++  if (![files, unique, processed].every(Number.isSafeInteger) || unique === 0) return null
++  // Discovery and translation run concurrently. The denominator is still growing.
++  return { files, unique, processed, pct: Math.min(99, Math.floor(100 * processed / unique)) }
++}
++
+ function updateShaderDrawer(): void {
+   const drawer = el('shader-drawer')
+   if (!drawer) return
+@@ -1024,16 +1039,22 @@ function updateShaderDrawer(): void {
+   const cElapsed = el('shader-c-elapsed')
+   const cancelBtn = el<HTMLButtonElement>('shader-cancel')
+ 
+-  const done = process.done ?? shaderStats.translated
+-  const total = process.total ?? shaderStats.total
++  const scan = scan076(process.message)
++  const done = scan?.processed ?? process.done ?? shaderStats.translated
++  const total = scan?.unique ?? process.total ?? shaderStats.total
+   const hasDeterminate = done != null && total != null && total > 0
+-  const pct = hasDeterminate ? Math.min(100, Math.round((Math.min(done, total) / total) * 100)) : null
+-
++  const pct = scan?.pct ?? (hasDeterminate ? Math.min(100, Math.floor(100 * done / total)) : null)
++  const labels = [cTrans, cCached, cPipes].map(c => c?.previousElementSibling)
++  const names = scan ? [t('Processed','Processados'), t('Found','Encontrados'), t('Files','Arquivos')]
++    : [t('Translated','Traduzidos'), t('Cached','Em cache'), 'Pipelines']
++  labels.forEach((label,i) => { if (label && label.textContent !== names[i]) label.textContent = names[i] })
+   if (msgEl) {
+-    if (hasDeterminate) {
+-      msgEl.textContent = `Translating shaders · ${done.toLocaleString()} / ${total.toLocaleString()}`
++    if (scan) {
++      msgEl.textContent = t('Partial · discovery in progress', 'Parcial · busca em andamento')
++    } else if (hasDeterminate) {
++      msgEl.textContent = t('Translating shaders', 'Traduzindo shaders') + ' · ' + num(done) + ' / ' + num(total)
+     } else if (!process.message || /^preparing shaders$/i.test(process.message.trim()) || /^starting/i.test(process.message.trim())) {
+-      msgEl.textContent = 'Scanning game shader archives (~1–2 min on first pass)…'
++      msgEl.textContent = t('Scanning game files…', 'Buscando nos arquivos do jogo…')
+     } else {
+       msgEl.textContent = process.message
+     }
+@@ -1042,6 +1063,8 @@ function updateShaderDrawer(): void {
+ 
+   if (pctEl) pctEl.textContent = pct != null ? `${pct}%` : '…'
+   if (track && fill) {
++    if (pct === null) track.removeAttribute('aria-valuenow')
++    else track.setAttribute('aria-valuenow', String(pct))
+     track.classList.toggle('indeterminate', !hasDeterminate)
+     fill.style.width = pct != null ? `${pct}%` : '34%'
+   }
+@@ -1052,6 +1075,11 @@ function updateShaderDrawer(): void {
+   }
+   if (cCached) cCached.textContent = shaderStats.cached != null ? shaderStats.cached.toLocaleString() : '—'
+   if (cPipes) cPipes.textContent = shaderStats.pipelines != null ? shaderStats.pipelines.toLocaleString() : '—'
++  if (scan) {
++    if (cTrans) cTrans.textContent = num(scan.processed)
++    if (cCached) cCached.textContent = num(scan.unique)
++    if (cPipes) cPipes.textContent = num(scan.files)
++  }
+   if (cElapsed) {
+     cElapsed.textContent = telemetry.startedAt ? formatDuration(Date.now() - telemetry.startedAt) : '00:00'
+   }
+@@ -1229,7 +1257,7 @@ function renderQuickGraphicsInner(): string {
+           { value: 'true', label: t('Mouse & keyboard', 'Mouse e teclado') },
+         ]),
+       )}
+-      ${row('Resolution', 'Size of the game window.', renderResolutionSelectHtml('quick-resolution'))}
++      ${config.launch.sherexCustom ? `${row('Resolution', 'Size of the game window.', renderResolutionSelectHtml('quick-resolution'))}
+       ${row(
+         'Upscaler',
+         'Draws at a lower resolution and upscales the picture.',
+@@ -1246,6 +1274,7 @@ function renderQuickGraphicsInner(): string {
+         renderSegmentedHtml('setting', 'frame_generation', fg, frameGenerationOptions()) +
+           renderSegmentedHtml('setting', 'frame_generator', gen, segmentedTitleControls.frame_generator, fgOff),
+       )}
++      ` : ''}
+       ${row(
+         'FPS cap',
+         'Highest frame rate the game runs at.',
+@@ -1322,6 +1351,21 @@ function applyPreset(tier: PresetTier): void {
+ }
+ 
+ function renderPresetInner(): string {
++  const custom = Boolean(config.launch.sherexCustom)
++  return `<div class="preset-grid sherex-profiles" role="group" aria-label="${esc(t('Graphics profile', 'Perfil gráfico'))}">
++    <button type="button" data-action="sherex-standard" aria-pressed="${!custom}" class="preset-btn${custom ? '' : ' active'}">
++      <strong>${esc(t('Sherex default', 'Padrão Sherex'))}</strong>
++      <small>1920 × 1080 · ${esc(t('RT Low', 'RT baixo'))}</small>
++      <small>${esc(t('FSR Quality', 'FSR Qualidade'))} · XeSS FG 2×</small>
++    </button>
++    <button type="button" data-action="sherex-custom" aria-pressed="${custom}" class="preset-btn${custom ? ' active' : ''}">
++      <strong>${esc(t('Custom', 'Personalizado'))}</strong>
++      <small>${esc(t('Use your saved settings or choose a graphics preset.', 'Use seus ajustes salvos ou escolha um nível de qualidade.'))}</small>
++    </button>
++  </div>${custom ? renderCustomPresets() : `<p class="preset-state">${esc(t('Applies at game launch. Frame generation requires compatible hardware and runtimes.', 'Aplicado ao iniciar o jogo. A geração de quadros depende da placa e dos runtimes.'))}</p>`}`
++}
++
++function renderCustomPresets(): string {
+   if (!graphicsPresets) return `<p class="preset-wait">${esc(t('Reading your PC…', 'Lendo o seu PC…'))}</p>`
+   const now = currentPreset()
+   const rec = graphicsPresets.recommended
+@@ -3656,6 +3700,12 @@ function prepProgress(): { stage: string; pct: number | null; counts: string } {
+   const p = process?.kind === 'shaders' ? process : undefined
+   // Sherex AMD: after the shaders, the game's pipelines (a shader with its draw state; the game
+   // makes ~96,000 of them from ~26,000 shaders), the ones its earlier runs listed.
++  const scan = p && scan076(p.message)
++  if (scan) return {
++    stage: t('Scanning and processing · partial', 'Busca e processamento · parcial'),
++    pct: scan.pct,
++    counts: t(num(scan.processed) + ' of ' + num(scan.unique) + ' found', num(scan.processed) + ' de ' + num(scan.unique) + ' encontrados') + ' · ' + num(scan.files) + t(' files', ' arquivos'),
++  }
+   if (p?.pipelinesTotal) {
+     const done = Math.min(p.pipelines ?? 0, p.pipelinesTotal)
+     return {
+@@ -4032,6 +4082,7 @@ async function openRuntimeFolderDialog(pkgId: string): Promise<void> {
+  * ============================================================================ */
+ 
+ function setLaunchOptionValue(key: keyof LaunchOptions, value: string | boolean | number | null): void {
++  if (['resolution', 'ultrawide', 'rtOff', 'useMfgUnlocker', 'xemfgNvidia'].includes(key)) config.launch.sherexCustom = true
+   Object.assign(config.launch, { [key]: value })
+   if (key === 'console') dropNativeOnSeriesS()
+   const field = launchFields.find(f => f.key === key)
+@@ -4851,6 +4902,22 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
+     case 'close-versions':
+       await toggleVersions(false)
+       break
++    case 'sherex-standard':
++    case 'sherex-custom': {
++      const previous = config.launch.sherexCustom
++      const custom = triggerBtn?.dataset.action === 'sherex-custom'
++      if (previous === custom) break
++      config.launch.sherexCustom = custom
++      try {
++        await saveConfig(custom ? t('Custom', 'Personalizado') : t('Sherex default', 'Padrão Sherex'))
++      } catch (error) {
++        config.launch.sherexCustom = previous
++        throw error
++      } finally {
++        updateQuickGraphics()
++      }
++      break
++    }
+     case 'apply-preset': {
+       const tier = triggerBtn?.dataset.tier
+       if (tier === 'maximo' || tier === 'ultra' || tier === 'alto' || tier === 'medio' || tier === 'baixo' || tier === 'minimo') applyPreset(tier)
+diff --git a/launcher/src/shell.css b/launcher/src/shell.css
+index 306f69b..f1fc516 100644
+--- a/launcher/src/shell.css
++++ b/launcher/src/shell.css
+@@ -2447,6 +2447,10 @@ select:disabled {
+   grid-template-columns: repeat(3, minmax(0, 1fr));
+   gap: 10px;
+ }
++.preset-grid.sherex-profiles { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 14px; }
++.sherex-profiles .preset-btn { justify-content: center; }
++.sherex-profiles .preset-btn.active strong { color: var(--accent); }
++@media (max-width: 480px) { .preset-grid.sherex-profiles { grid-template-columns: 1fr; } }
+ .preset-btn {
+   position: relative;
+   display: flex;
+diff --git a/launcher/src/types.ts b/launcher/src/types.ts
+index 9d913f7..de387a9 100644
+--- a/launcher/src/types.ts
++++ b/launcher/src/types.ts
+@@ -60,6 +60,7 @@ export interface LaunchOptions {
+   /** Sherex AMD: the exclusive fullscreen the driver's Radeon Super Resolution needs. */
+   exclusiveFullscreen: boolean
+   rtOff: boolean
++  sherexCustom: boolean
+   /** Sherex AMD: LARP_ALIAS_OVERLAP_LIMIT=0 (less VRAM, may bring sparkles back). */
+   vramSaver: boolean
+   /** Sherex AMD: keeps LARP_ALIAS_OVERLAP_LIMIT on a card under 10 GB (no sparkles on water, more VRAM). */

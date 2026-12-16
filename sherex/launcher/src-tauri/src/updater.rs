@@ -1108,8 +1108,8 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
     let first = iter.next()?.as_os_str().to_str()?;
     let second = iter.next();
     match (first, second) {
-        ("vodka.exe" | crate::process::NVIDIA_EXE | LAUNCHER_EXE | "LEIA-ME.txt" | "JOGAR-sem-launcher.cmd" | MANIFEST, None) => Some(clean),
-        (SHADER_DIR | "D3D12" | "fsr" | "xess" | "licencas", Some(_)) => Some(clean),
+        ("vodka.exe" | crate::process::NVIDIA_EXE | LAUNCHER_EXE | "sherex-076.marker" | "LEIA-ME.txt" | "JOGAR-sem-launcher.cmd" | MANIFEST, None) => Some(clean),
+        (SHADER_DIR | "shader-replace" | "D3D12" | "fsr" | "xess" | "licencas", Some(_)) => Some(clean),
         (dir, Some(_)) if LATE_DIRS.iter().any(|late| dir.eq_ignore_ascii_case(late)) => Some(clean),
         (crate::process::NVIDIA_SHADERS, Some(_)) => Some(clean),
         _ => None,
@@ -1619,6 +1619,8 @@ mod tests {
             for (name, body) in [
                 ("vodka.exe", "NEW-CORE"),
                 ("sherex-launcher.exe", "NEW-LAUNCHER"),
+                ("sherex-076.marker", "076"),
+                ("shader-replace/0123456789abcdef.compute.dxil", "CURRENT"),
                 ("LEIA-ME.txt", "LEIA"),
                 ("shader-replace-amd-wide/0123456789abcdef.compute.dxil", "SHADER"),
                 ("D3D12/D3D12Core.dll", "AGILITY"),
@@ -1642,6 +1644,8 @@ mod tests {
         assert!(installed_vodka);
         assert_eq!(launcher.as_deref(), Some(b"NEW-LAUNCHER".as_slice()));
         assert_eq!(fs::read(root.join("vodka.exe")).unwrap(), b"NEW-CORE");
+        assert_eq!(fs::read(root.join("sherex-076.marker")).unwrap(), b"076");
+        assert_eq!(fs::read(root.join("shader-replace/0123456789abcdef.compute.dxil")).unwrap(), b"CURRENT");
         assert_eq!(fs::read(root.join("LEIA-ME.txt")).unwrap(), b"LEIA");
         assert_eq!(fs::read(root.join("D3D12/D3D12Core.dll")).unwrap(), b"AGILITY");
         assert_eq!(fs::read(root.join("fsr/amd_fidelityfx_loader_dx12.dll")).unwrap(), b"FSR");
@@ -1687,7 +1691,12 @@ mod tests {
         for must in ["vodka.exe", "LEIA-ME.txt", "D3D12/D3D12Core.dll", "fsr/amd_fidelityfx_loader_dx12.dll"] {
             assert!(dir.path().join(must).is_file(), "{must} missing");
         }
-        assert!(fs::read_dir(dir.path().join(SHADER_DIR)).unwrap().count() > 100);
+        let shaders = if dir.path().join("sherex-076.marker").is_file() {
+            "shader-replace"
+        } else {
+            SHADER_DIR
+        };
+        assert!(fs::read_dir(dir.path().join(shaders)).unwrap().count() > 100);
         assert_eq!(fs::read(dir.path().join("launcher-config.json")).unwrap(), b"{}");
         let tops: Vec<_> = fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
         println!("{tops:?}");

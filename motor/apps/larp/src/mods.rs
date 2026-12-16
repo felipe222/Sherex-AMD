@@ -194,8 +194,7 @@ pub fn start_ultrawide(game_dir: Option<&Path>) {
 /// [`larp_ultrawide`]'s any-resolution patches, which this then starts
 /// with that size whatever the Ultrawide toggle says.
 fn unlisted_resolution() -> Option<(u32, u32)> {
-    let text = std::env::var("LARP_RESOLUTION").ok()?;
-    let (w, h) = larp_game::settings::output_choice(&text)?;
+    let (w, h) = larp_hle::settings::output_size()?;
     (!larp_game::settings::title_lists(w, h)).then_some((w, h))
 }
 

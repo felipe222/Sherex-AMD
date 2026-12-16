@@ -622,7 +622,35 @@ fn menu_lang(lang: &str) -> Option<&'static str> {
     }
 }
 
+fn effective_profile(config: &Config) -> Config {
+    let mut result = config.clone();
+    let launch = &mut result.launch;
+    if !launch.sherex_custom {
+        launch.resolution = "1920x1080".into();
+        launch.rt_off = false;
+        launch.ultrawide = false;
+        launch.use_mfg_unlocker = false;
+        launch.xemfg_nvidia = false;
+    }
+    result
+}
+
+#[test]
+fn sherex_profile_defaults_and_round_trip() {
+    let mut old: Config = serde_json::from_str(r#"{"launch":{"resolution":"3840x2160","rtOff":true,"useMfgUnlocker":true}}"#).unwrap();
+    assert!(!Config::default().launch.sherex_custom);
+    let standard = effective_profile(&old);
+    assert_eq!(standard.launch.resolution, "1920x1080");
+    assert!(!standard.launch.rt_off && !standard.launch.use_mfg_unlocker);
+    old.launch.sherex_custom = true;
+    let restored: Config = serde_json::from_str(&serde_json::to_string(&old).unwrap()).unwrap();
+    assert_eq!(effective_profile(&restored), old);
+    assert_eq!(old.launch.resolution, "3840x2160");
+}
+
 fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> {
+    let effective = effective_profile(config);
+    let config = &effective;
     let paths = &config.paths;
     ensure!(
         !config::is_launcher_exe(&paths.larp_exe),
@@ -683,7 +711,8 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
 
     config::validate_path("bindings", &paths.bindings)?;
     let data = config::data_dir(&paths.data_dir)?;
-    if kind == Kind::Play {
+    child.env("SHEREX_PROFILE", if config.launch.sherex_custom { "custom" } else { "standard" });
+    if kind == Kind::Play && config.launch.sherex_custom {
         apply_sherex_settings(&data, &config.launch);
     }
     child.env("LARP_DATA_DIR", data);
@@ -733,7 +762,13 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     child.env("LARP_OVERLAY_THEME", overlay_theme_env(&config.theme));
 
     let launch = &config.launch;
-    let saved_settings = crate::settings::load(&paths.data_dir).unwrap_or_default();
+    let mut saved_settings = crate::settings::load(&paths.data_dir).unwrap_or_default();
+    if !launch.sherex_custom {
+        saved_settings.insert("upscaler".into(), "fsr".into());
+        saved_settings.insert("upscaler_mode".into(), "quality".into());
+        saved_settings.insert("frame_generator".into(), "xess".into());
+        saved_settings.insert("frame_generation".into(), "2x".into());
+    }
     // Sherex AMD 2.0.29: Series S has no Native (DLAA) upscaler mode: the title stops at its start
     // (0x80000003 at +0x2219650; 10 games in the players' logs of 13-14/12, the same player again and
     // again). The F10 setting goes to Quality before the game reads it, instead of the crash.

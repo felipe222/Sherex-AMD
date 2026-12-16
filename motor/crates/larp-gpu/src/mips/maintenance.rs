@@ -131,6 +131,12 @@ fn prepare(caller: Caller) {
     if !READY.lock().unwrap_or_else(|e| e.into_inner()).is_empty() {
         return;
     }
+    // Ready batches are published before prepare(). Delay only new moves.
+    if current_compaction_mode() == CompactionMode::Worker
+        && defer_relocation(crate::frame::current(), LAST_DIRECT_RELEASE.load(Relaxed))
+    {
+        return;
+    }
     let Some(sparse) = sparse_heaps() else { return };
     let Some(host) = crate::host::host() else {
         return;

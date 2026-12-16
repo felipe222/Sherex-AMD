@@ -571,6 +571,10 @@ function flushSettingWrites(flashLabel?: string): Promise<void> {
 }
 
 function saveTitleSetting(key: string, nextValue: string, label?: string, debounceMs = 0): void {
+  if (!config.launch.sherexCustom && (RT_KEYS.has(key) || ['upscaler', 'upscaler_mode', 'scaling_mode', 'frame_generation', 'frame_generator'].includes(key))) {
+    config.launch.sherexCustom = true
+    void saveConfig(t('Custom', 'Personalizado')).catch(() => undefined)
+  }
   if (nextValue === 'default') delete values[key]
   else values[key] = nextValue
   pendingSettingWrites[key] = nextValue
@@ -1253,7 +1257,7 @@ function renderQuickGraphicsInner(): string {
           { value: 'true', label: t('Mouse & keyboard', 'Mouse e teclado') },
         ]),
       )}
-      ${row('Resolution', 'Size of the game window.', renderResolutionSelectHtml('quick-resolution'))}
+      ${config.launch.sherexCustom ? `${row('Resolution', 'Size of the game window.', renderResolutionSelectHtml('quick-resolution'))}
       ${row(
         'Upscaler',
         'Draws at a lower resolution and upscales the picture.',
@@ -1270,6 +1274,7 @@ function renderQuickGraphicsInner(): string {
         renderSegmentedHtml('setting', 'frame_generation', fg, frameGenerationOptions()) +
           renderSegmentedHtml('setting', 'frame_generator', gen, segmentedTitleControls.frame_generator, fgOff),
       )}
+      ` : ''}
       ${row(
         'FPS cap',
         'Highest frame rate the game runs at.',
@@ -1346,6 +1351,21 @@ function applyPreset(tier: PresetTier): void {
 }
 
 function renderPresetInner(): string {
+  const custom = Boolean(config.launch.sherexCustom)
+  return `<div class="preset-grid sherex-profiles" role="group" aria-label="${esc(t('Graphics profile', 'Perfil gráfico'))}">
+    <button type="button" data-action="sherex-standard" aria-pressed="${!custom}" class="preset-btn${custom ? '' : ' active'}">
+      <strong>${esc(t('Sherex default', 'Padrão Sherex'))}</strong>
+      <small>1920 × 1080 · ${esc(t('RT Low', 'RT baixo'))}</small>
+      <small>${esc(t('FSR Quality', 'FSR Qualidade'))} · XeSS FG 2×</small>
+    </button>
+    <button type="button" data-action="sherex-custom" aria-pressed="${custom}" class="preset-btn${custom ? ' active' : ''}">
+      <strong>${esc(t('Custom', 'Personalizado'))}</strong>
+      <small>${esc(t('Use your saved settings or choose a graphics preset.', 'Use seus ajustes salvos ou escolha um nível de qualidade.'))}</small>
+    </button>
+  </div>${custom ? renderCustomPresets() : `<p class="preset-state">${esc(t('Applies at game launch. Frame generation requires compatible hardware and runtimes.', 'Aplicado ao iniciar o jogo. A geração de quadros depende da placa e dos runtimes.'))}</p>`}`
+}
+
+function renderCustomPresets(): string {
   if (!graphicsPresets) return `<p class="preset-wait">${esc(t('Reading your PC…', 'Lendo o seu PC…'))}</p>`
   const now = currentPreset()
   const rec = graphicsPresets.recommended
@@ -4062,6 +4082,7 @@ async function openRuntimeFolderDialog(pkgId: string): Promise<void> {
  * ============================================================================ */
 
 function setLaunchOptionValue(key: keyof LaunchOptions, value: string | boolean | number | null): void {
+  if (['resolution', 'ultrawide', 'rtOff', 'useMfgUnlocker', 'xemfgNvidia'].includes(key)) config.launch.sherexCustom = true
   Object.assign(config.launch, { [key]: value })
   if (key === 'console') dropNativeOnSeriesS()
   const field = launchFields.find(f => f.key === key)
@@ -4881,6 +4902,22 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'close-versions':
       await toggleVersions(false)
       break
+    case 'sherex-standard':
+    case 'sherex-custom': {
+      const previous = config.launch.sherexCustom
+      const custom = triggerBtn?.dataset.action === 'sherex-custom'
+      if (previous === custom) break
+      config.launch.sherexCustom = custom
+      try {
+        await saveConfig(custom ? t('Custom', 'Personalizado') : t('Sherex default', 'Padrão Sherex'))
+      } catch (error) {
+        config.launch.sherexCustom = previous
+        throw error
+      } finally {
+        updateQuickGraphics()
+      }
+      break
+    }
     case 'apply-preset': {
       const tier = triggerBtn?.dataset.tier
       if (tier === 'maximo' || tier === 'ultra' || tier === 'alto' || tier === 'medio' || tier === 'baixo' || tier === 'minimo') applyPreset(tier)

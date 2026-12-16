@@ -40,6 +40,20 @@ index b1b7384..2552431 100644
      #[cfg(windows)]
      tune_allocator();
      larp_core::logging::init();
+diff --git a/apps/larp/src/mods.rs b/apps/larp/src/mods.rs
+index 78ce9e1..e8e2642 100644
+--- a/apps/larp/src/mods.rs
++++ b/apps/larp/src/mods.rs
+@@ -194,8 +194,7 @@ pub fn start_ultrawide(game_dir: Option<&Path>) {
+ /// [`larp_ultrawide`]'s any-resolution patches, which this then starts
+ /// with that size whatever the Ultrawide toggle says.
+ fn unlisted_resolution() -> Option<(u32, u32)> {
+-    let text = std::env::var("LARP_RESOLUTION").ok()?;
+-    let (w, h) = larp_game::settings::output_choice(&text)?;
++    let (w, h) = larp_hle::settings::output_size()?;
+     (!larp_game::settings::title_lists(w, h)).then_some((w, h))
+ }
+ 
 diff --git a/crates/larp-gpu/src/heaps.rs b/crates/larp-gpu/src/heaps.rs
 index c1457e6..8640138 100644
 --- a/crates/larp-gpu/src/heaps.rs
@@ -112,10 +126,62 @@ index 5c8ed1a..5af01fe 100644
  pub mod shader_replace;
  pub mod sharpen;
 diff --git a/crates/larp-gpu/src/mips.rs b/crates/larp-gpu/src/mips.rs
-index 56095be..aec825e 100644
+index 56095be..1895546 100644
 --- a/crates/larp-gpu/src/mips.rs
 +++ b/crates/larp-gpu/src/mips.rs
-@@ -2583,6 +2583,11 @@ impl Store {
+@@ -644,6 +644,31 @@ pub(crate) struct Mips {
+ 
+ static MIPS: RwLock<Option<Mips>> = RwLock::new(None);
+ /// Lock-free mirror of `MIPS.store.kept_bytes` for frame-thread and worker checks.
++static LAST_DIRECT_RELEASE: AtomicU64 = AtomicU64::new(u64::MAX);
++
++fn direct_release(looked: Option<u64>, frame: u64, limit: u64, empty: bool) -> bool {
++    empty && limit == 0 && looked == Some(frame)
++}
++
++// Let newly freed texture slots serve incoming uploads first. Every fourth
++// frame remains available to consolidate holes during continuous travel.
++fn defer_relocation(frame: u64, released: u64) -> bool {
++    frame % 4 != 0 && frame.checked_sub(released).is_some_and(|age| age <= 1)
++}
++
++#[test]
++fn sherex_direct_release_is_frame_local_and_does_not_starve_compaction() {
++    assert!(direct_release(Some(9), 9, 0, true));
++    assert!(!direct_release(Some(8), 9, 0, true));
++    assert!(!direct_release(None, 9, 0, true));
++    assert!(!direct_release(Some(9), 9, 1, true));
++    assert!(!direct_release(Some(9), 9, 0, false));
++    assert!(!defer_relocation(1, u64::MAX));
++    assert!(defer_relocation(10, 9));
++    assert!(!defer_relocation(11, 9));
++    assert_eq!((0..120).filter(|&f| !defer_relocation(f, f)).count(), 30);
++}
++
+ static KEPT_BYTES: AtomicU64 = AtomicU64::new(0);
+ 
+ fn sync_kept_bytes(m: &Mips) {
+@@ -2550,6 +2575,19 @@ impl Store {
+             self.by_name.remove(&name);
+             return;
+         };
++        // Only the final user reaches here. The first release each frame
++        // still samples pressure and prunes completed retirement records.
++        // Bypass both BTreeMap operations when trim would drop it immediately.
++        let frame = crate::frame::current();
++        if direct_release(self.looked, frame, self.limit, self.kept.is_empty())
++            && crate::smoother::level_now() == 4
++        {
++            self.by_name.remove(&name);
++            add(KEPT_ENTERED, 1);
++            self.retire_bytes(frame, bytes);
++            LAST_DIRECT_RELEASE.store(frame, Relaxed);
++            return;
++        }
+         self.tick += 1;
+         (s.since, s.bytes) = (self.tick, bytes);
+         self.kept.insert(self.tick, name);
+@@ -2583,6 +2621,11 @@ impl Store {
              return;
          };
          self.limit = kept_limit(f.target(), kept_cap());
@@ -127,6 +193,44 @@ index 56095be..aec825e 100644
          self.trim_to_limit(frame);
          let going: u64 = self.going.iter().map(|g| g.2).sum();
          let asked = f.used.saturating_add(f.reserve()).saturating_sub(f.target());
+@@ -2638,12 +2681,16 @@ impl Store {
+     fn drop_named(&mut self, frame: u64, name: Name) -> Option<u64> {
+         let s = self.by_name.remove(&name)?;
+         self.kept_bytes = self.kept_bytes.saturating_sub(s.bytes);
+-        self.note_drop(crate::host::started(), frame, s.bytes);
++        self.retire_bytes(frame, s.bytes);
++        Some(s.bytes)
++    }
++
++    fn retire_bytes(&mut self, frame: u64, bytes: u64) {
++        self.note_drop(crate::host::started(), frame, bytes);
+         add(DROPPED, 1);
+-        add(DROPPED_BYTES, s.bytes);
++        add(DROPPED_BYTES, bytes);
+         crate::cardmem::add(crate::cardmem::KEPT_DROPPED, 1);
+-        crate::cardmem::add(crate::cardmem::KEPT_DROPPED_BYTES, s.bytes);
+-        Some(s.bytes)
++        crate::cardmem::add(crate::cardmem::KEPT_DROPPED_BYTES, bytes);
+     }
+ }
+ 
+diff --git a/crates/larp-gpu/src/mips/maintenance.rs b/crates/larp-gpu/src/mips/maintenance.rs
+index ce294ca..3c62a3f 100644
+--- a/crates/larp-gpu/src/mips/maintenance.rs
++++ b/crates/larp-gpu/src/mips/maintenance.rs
+@@ -131,6 +131,12 @@ fn prepare(caller: Caller) {
+     if !READY.lock().unwrap_or_else(|e| e.into_inner()).is_empty() {
+         return;
+     }
++    // Ready batches are published before prepare(). Delay only new moves.
++    if current_compaction_mode() == CompactionMode::Worker
++        && defer_relocation(crate::frame::current(), LAST_DIRECT_RELEASE.load(Relaxed))
++    {
++        return;
++    }
+     let Some(sparse) = sparse_heaps() else { return };
+     let Some(host) = crate::host::host() else {
+         return;
 diff --git a/crates/larp-gpu/src/overlay/perf.rs b/crates/larp-gpu/src/overlay/perf.rs
 index 3d74db5..7f75c23 100644
 --- a/crates/larp-gpu/src/overlay/perf.rs
@@ -503,10 +607,108 @@ index 0000000..d39a7db
 +    assert_eq!(spare_idle_for(4, 500), 500);
 +}
 diff --git a/crates/larp-hle/src/settings.rs b/crates/larp-hle/src/settings.rs
-index 41cb1a1..3071a6c 100644
+index 41cb1a1..3cdcda1 100644
 --- a/crates/larp-hle/src/settings.rs
 +++ b/crates/larp-hle/src/settings.rs
-@@ -1077,6 +1077,7 @@ unsafe fn settle_output(
+@@ -514,7 +514,11 @@ pub fn load(path: PathBuf) {
+         }
+     };
+     let file = file::File::parse(&text);
+-    let opts = options(&path, &file);
++    let mut opts = options(&path, &file);
++    if sherex_standard() {
++        sherex_startup(&mut opts);
++        println!("Sherex Reclaim 2: 1920x1080, FSR Quality, RT shadows and BVH low, distant and moving RT shadows off");
++    }
+     for o in &opts {
+         ours(o.def.target, o.written());
+         if o.def.key == "frame_rate" {
+@@ -525,6 +529,69 @@ pub fn load(path: PathBuf) {
+     install(path, file, opts);
+ }
+ 
++// Applied to the runtime copy on every game launch. Leave the user's file,
++// offline shader preparation and explicit FG compatibility switches alone.
++fn sherex_startup(opts: &mut [Opt]) {
++    let fg_override = opts.iter().any(|o| {
++        matches!(o.def.key, "frame_generation" | "frame_generator") && o.env.is_some()
++    });
++    for o in opts {
++        let choice = match o.def.key {
++            "resolution" => "1920x1080",
++            "rt_directional_shadows" | "rt_local_shadows" | "bvh_quality" => "low",
++            "rt_lod_light_shadows" | "rt_dynamic_shadows" => "off",
++            "upscaler" => "fsr",
++            "upscaler_mode" => "quality",
++            "scaling_mode" => "1/1",
++            "frame_generator" if !fg_override => "xess",
++            "frame_generation" if !fg_override => "2x",
++            _ => continue,
++        };
++        let Some(index) = o.def.choices.iter().position(|c| c.text == choice) else {
++            tracing::warn!(key = o.def.key, choice, "Sherex profile choice unavailable");
++            continue;
++        };
++        if o.def.at_launch() {
++            o.env = Some((choice.into(), o.def.choices[index].value));
++        } else {
++            o.env = None;
++            o.wanted = Some(index);
++            o.running = Some(index);
++        }
++    }
++}
++
++#[test]
++fn sherex_profile_is_consistent_on_clean_and_upgraded_installs() {
++    for text in ["", "rt_local_shadows = ultra\nrt_directional_shadows = high\nbvh_quality = ultra\nrt_dynamic_shadows = on\nrt_lod_light_shadows = on\nupscaler = off\ntexture_detail = full"] {
++        let mut opts = options(Path::new("settings.ini"), &file::File::parse(text));
++        for o in &mut opts {
++            o.env = None;
++            if o.def.key == "resolution" {
++                o.env = Some(("3840x2160".into(), o.def.choices.iter().find(|c| c.text == "3840x2160").unwrap().value));
++            }
++        }
++        let detail = opts.iter().find(|o| o.def.key == "texture_detail").unwrap().written();
++        sherex_startup(&mut opts);
++        for (key, expected) in [
++            ("resolution", "1920x1080"), ("rt_local_shadows", "low"),
++            ("rt_directional_shadows", "low"), ("rt_dynamic_shadows", "off"),
++            ("rt_lod_light_shadows", "off"), ("bvh_quality", "low"),
++            ("upscaler", "fsr"), ("upscaler_mode", "quality"), ("scaling_mode", "1/1"),
++            ("frame_generation", "2x"), ("frame_generator", "xess"),
++        ] {
++            let o = opts.iter().find(|o| o.def.key == key).unwrap();
++            let c = o.def.choices.iter().find(|c| c.text == expected).unwrap();
++            assert_eq!(o.written(), Some(c.value), "{key}");
++        }
++        assert_eq!(opts.iter().find(|o| o.def.key == "texture_detail").unwrap().written(), detail);
++        let fg = opts.iter_mut().find(|o| o.def.key == "frame_generation").unwrap();
++        fg.env = Some(("off".into(), 0.0));
++        sherex_startup(&mut opts);
++        assert_eq!(opts.iter().find(|o| o.def.key == "frame_generation").unwrap().written(), Some(0.0));
++    }
++}
++
+ /// The last valid file choice wins, with environment overrides taking
+ /// precedence through `Opt::written` on both startup paths.
+ fn options(path: &Path, file: &file::File) -> Vec<Opt> {
+@@ -616,12 +683,12 @@ fn install(path: PathBuf, file: file::File, opts: Vec<Opt>) {
+         if fixed.is_empty() {
+             String::new()
+         } else {
+-            format!("; fixed by the environment: {}", fixed.join(", "))
++            format!("; fixed at startup: {}", fixed.join(", "))
+         }
+     );
+     for o in opts.iter().filter(|o| matches!(o.def.target, Target::OutputSize { .. })) {
+         let given = match &o.env {
+-            Some((_, v)) => format!("{} from {}", o.number(*v), o.def.env.unwrap_or_default()),
++            Some((_, v)) => format!("{} from Sherex Reclaim 2", o.number(*v)),
+             None => "the title's own, its saved setting".to_owned(),
+         };
+         println!("resolution     the title's output size this run: {given}");
+@@ -1077,6 +1144,7 @@ unsafe fn settle_output(
      first: bool,
      run: &mut RunOutput,
      patched: impl FnOnce() -> bool,
@@ -514,7 +716,7 @@ index 41cb1a1..3071a6c 100644
  ) {
      // SAFETY: inside the block (the table), by the caller.
      unsafe {
-@@ -1086,7 +1087,17 @@ unsafe fn settle_output(
+@@ -1086,7 +1154,17 @@ unsafe fn settle_output(
                  read(block, height_at, Kind::U32) as u32,
              );
              let (w, h) = run.size;
@@ -533,7 +735,7 @@ index 41cb1a1..3071a6c 100644
                  let (lw, lh) = listed_within(w, h);
                  println!(
                      "ui layout      output {w}x{h} is not one of the title's sizes and no any-resolution patches are in (see the uw: lines): {lw}x{lh}"
-@@ -1144,6 +1155,42 @@ fn listed_within(w: u32, h: u32) -> (u32, u32) {
+@@ -1144,6 +1222,29 @@ fn listed_within(w: u32, h: u32) -> (u32, u32) {
          .unwrap_or((1280, 720))
  }
  
@@ -546,37 +748,24 @@ index 41cb1a1..3071a6c 100644
 +        .then(|| listed_within(cap_w.min(w), cap_h.min(h)))
 +}
 +
-+/// Sherex AMD: the largest output this run may make, so the title's own saved
-+/// size cannot come back as 4K on a 1080p screen whenever the settings file
-+/// has no `resolution` key (`LARP_MAX_OUTPUT`; `0`/`off` lifts the cap; unset:
-+/// the size asked for in `LARP_RESOLUTION`, else 1920x1080).
++fn sherex_standard() -> bool {
++    !std::env::var("SHEREX_PROFILE").is_ok_and(|v| v == "custom")
++}
++
++/// Match the launcher while keeping the custom resolution available.
 +fn output_cap() -> (u32, u32) {
-+    static CAP: std::sync::OnceLock<(u32, u32)> = std::sync::OnceLock::new();
-+    *CAP.get_or_init(|| {
-+        let parse = |text: &str| {
-+            let (w, h) = text.trim().split_once(['x', 'X'])?;
-+            let (w, h) = (w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?);
-+            (w >= 320 && h >= 200).then_some((w, h))
-+        };
-+        if let Ok(asked) = std::env::var("LARP_MAX_OUTPUT") {
-+            if matches!(asked.trim().to_ascii_lowercase().as_str(), "0" | "off" | "none" | "no") {
-+                return (0, 0);
-+            }
-+            if let Some(size) = parse(&asked) {
-+                return size;
-+            }
-+        }
-+        match std::env::var("LARP_RESOLUTION").ok().as_deref().and_then(parse) {
-+            Some(size) => size,
-+            None => (1920, 1080),
-+        }
-+    })
++    if !sherex_standard() {
++        return std::env::var("LARP_RESOLUTION").ok()
++            .and_then(|s| larp_game::settings::output_choice(&s))
++            .unwrap_or((1920, 1080));
++    }
++    (1920, 1080)
 +}
 +
  /// Retail b99f876b: the UI plane (the video settings' `uiOverlay` +0x638 and
  /// `uiResolution` +0x63C, +0x640). With it on, the title makes a second set
  /// of back buffers at that size, draws its interface into it and hands both
-@@ -1169,7 +1216,7 @@ unsafe fn ui_layout(block: *mut u8, first: bool) {
+@@ -1169,7 +1270,7 @@ unsafe fn ui_layout(block: *mut u8, first: bool) {
      let mut guard = RUN_OUTPUT.lock().unwrap_or_else(|e| e.into_inner());
      // SAFETY: inside the block (the table), by the caller.
      unsafe {
@@ -585,7 +774,7 @@ index 41cb1a1..3071a6c 100644
          let run = &guard.size;
          if first {
              println!(
-@@ -1922,7 +1969,7 @@ mod tests {
+@@ -1922,7 +2023,7 @@ mod tests {
              fell_back: false,
          };
          put(b, (2560, 1600));
@@ -594,7 +783,7 @@ index 41cb1a1..3071a6c 100644
          assert_eq!(
              (run.size, run.fell_back, size(b)),
              ((2560, 1440), true, (2560, 1440))
-@@ -1931,7 +1978,7 @@ mod tests {
+@@ -1931,7 +2032,7 @@ mod tests {
          unsafe {
              settle_output(b, (width_at, height_at), false, &mut run, || {
                  panic!("asked once")
@@ -603,7 +792,7 @@ index 41cb1a1..3071a6c 100644
          };
          assert_eq!((run.size, size(b)), ((2560, 1440), (2560, 1440)));
  
-@@ -1941,7 +1988,7 @@ mod tests {
+@@ -1941,7 +2042,7 @@ mod tests {
              fell_back: false,
          };
          put(b, (2560, 1600));
@@ -612,7 +801,7 @@ index 41cb1a1..3071a6c 100644
          assert_eq!(
              (run.size, run.fell_back, size(b)),
              ((2560, 1600), false, (2560, 1600))
-@@ -1956,7 +2003,7 @@ mod tests {
+@@ -1956,7 +2057,7 @@ mod tests {
          unsafe {
              settle_output(b, (width_at, height_at), true, &mut run, || {
                  panic!("not asked")
@@ -621,7 +810,7 @@ index 41cb1a1..3071a6c 100644
          };
          assert_eq!(
              (run.size, run.fell_back, size(b)),
-@@ -1974,6 +2021,17 @@ mod tests {
+@@ -1974,6 +2075,17 @@ mod tests {
          assert_eq!(listed_within(800, 600), (1280, 720));
      }
  
