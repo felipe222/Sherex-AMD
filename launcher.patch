@@ -296,7 +296,7 @@ index 41a6247..c338041 100644
          return config.paths.shader_replace.is_dir().then(|| config.paths.shader_replace.clone());
      }
 diff --git a/launcher/src-tauri/src/process.rs b/launcher/src-tauri/src/process.rs
-index 2ff3b3d..0572e89 100644
+index 2ff3b3d..2d23b82 100644
 --- a/launcher/src-tauri/src/process.rs
 +++ b/launcher/src-tauri/src/process.rs
 @@ -469,6 +469,22 @@ fn core_exe(config: &Config, root: &Path) -> PathBuf {
@@ -331,10 +331,41 @@ index 2ff3b3d..0572e89 100644
      [config.paths.shader_replace.clone(), root.join("shader-replace-amd-wide")]
          .into_iter()
          .find(|path| !path.as_os_str().is_empty() && path.is_dir())
-@@ -604,7 +622,35 @@ fn menu_lang(lang: &str) -> Option<&'static str> {
+@@ -559,6 +577,7 @@ const SHEREX_LARP_ENV_KEYS: &[&str] = &[
+     "LARP_KEPT_MIPS_MB",
+     "LARP_MEM_LOG",
+     "LARP_SEND_AS_PREPARED",
++    "LARP_SUN_TILE_PACK",
+     "LARP_RT_FAST_TRACE",
+     "LARP_ALIAS_DIRECT",
+     "LARP_PLACE_MOVE",
+@@ -604,7 +623,58 @@ fn menu_lang(lang: &str) -> Option<&'static str> {
      }
  }
  
++// Keep the shader choice identical in offline preparation and play.
++fn stable_light(child: &mut Command, vram: usize, draw: Option<&str>, custom: bool) {
++    child.env("LARP_SUN_TILE_PACK", "0").env("LARP_SEND_AS_PREPARED", "0");
++    if (4 << 30..9 << 30).contains(&vram) {
++        let pct = draw.and_then(|s| s.strip_suffix('%')).and_then(|s| s.parse::<u32>().ok());
++        if pct.is_none_or(|p| p > 40) && (!custom || pct == Some(50)) {
++            child.env("LARP_DRAW_SCALE", "40%");
++        }
++    }
++}
++
++#[test]
++fn light4_uses_one_submission_and_respects_lower_draw_distance() {
++    for (gb, draw, expected) in [(8, "50%", Some("40%")), (8, "30%", None), (12, "50%", None)] {
++        let mut c = Command::new("vodka.exe");
++        stable_light(&mut c, gb << 30, Some(draw), false);
++        let val = |key: &str| c.get_envs().find(|(k,_)| *k == key).and_then(|(_,v)| v?.to_str());
++        assert_eq!(val("LARP_SUN_TILE_PACK"), Some("0"));
++        assert_eq!(val("LARP_SEND_AS_PREPARED"), Some("0"));
++        assert_eq!(val("LARP_DRAW_SCALE"), expected);
++    }
++}
++
 +fn effective_profile(config: &Config) -> Config {
 +    let mut result = config.clone();
 +    let launch = &mut result.launch;
@@ -367,7 +398,7 @@ index 2ff3b3d..0572e89 100644
      let paths = &config.paths;
      ensure!(
          !config::is_launcher_exe(&paths.larp_exe),
-@@ -665,7 +711,8 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command>
+@@ -665,7 +735,8 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command>
  
      config::validate_path("bindings", &paths.bindings)?;
      let data = config::data_dir(&paths.data_dir)?;
@@ -377,7 +408,7 @@ index 2ff3b3d..0572e89 100644
          apply_sherex_settings(&data, &config.launch);
      }
      child.env("LARP_DATA_DIR", data);
-@@ -715,7 +762,13 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command>
+@@ -715,7 +786,13 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command>
      child.env("LARP_OVERLAY_THEME", overlay_theme_env(&config.theme));
  
      let launch = &config.launch;
@@ -392,7 +423,7 @@ index 2ff3b3d..0572e89 100644
      // Sherex AMD 2.0.29: Series S has no Native (DLAA) upscaler mode: the title stops at its start
      // (0x80000003 at +0x2219650; 10 games in the players' logs of 13-14/12, the same player again and
      // again). The F10 setting goes to Quality before the game reads it, instead of the crash.
-@@ -919,6 +972,19 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command>
+@@ -919,6 +996,23 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command>
          }
      }
      sherex_amd_env(&mut child, launch, nvidia_core(root));
@@ -409,10 +440,14 @@ index 2ff3b3d..0572e89 100644
 +            child.env_remove(key);
 +        }
 +    }
++    if !nvidia_core(root) && root.join("sherex-076.marker").is_file() {
++        stable_light(&mut child, crate::hardware::detect().vram(),
++            saved_settings.get("draw_scale").map(String::as_str), launch.sherex_custom);
++    }
      if kind == Kind::Shaders {
          return Ok(child);
      }
-@@ -1704,10 +1770,7 @@ impl Runner {
+@@ -1704,10 +1798,7 @@ impl Runner {
                  if seed.is_file() {
                      first.env("LARP_PIPELINE_SEED", &seed);
                  }

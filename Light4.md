@@ -1,0 +1,9 @@
+# Sherex 2.5.28 • Light 4 • experimental
+
+Sessão Reclaim 3 das 04h03. Em 79 amostras de mais de 2000 draws por quadro, mediana de 21,8 FPS base, mínimo de 13,7 e máximo de 31,8. Apenas uma acima de 30. O uso excedeu o DXGI em 42 de 63 leituras. Maior excesso amostrado de 476 MiB. Às 04h12min49, cópias ocupavam 1012 MiB, RT 997 MiB e cache de mips ociosos 0 MiB. O Smoother alcançou o máximo sem recuperar toda a margem. O log não comprova vazamento ou a origem da alteração visual.
+
+A revisão troca somente sherex-launcher.exe. Manter o vodka.exe Reclaim 3. Fechar launcher e jogo, guardar o launcher anterior e extrair o ZIP pequeno na mesma pasta. Para reverter, recolocar o launcher anterior. Sem alteração de saves e sem limpeza manual de cache.
+
+No caminho AMD com sherex-076.marker, o launcher desativa o empacotamento experimental de sombras solares e conserva a proteção de bindings do motor. A tradução do shader afetado pode ser refeita. Desativa a divisão antecipada de submissões para testar oscilações de exposição. Isso pode aumentar o tempo de CPU. Mesmos ajustes na preparação e no jogo. Em placas de 4 a menos de 9 GiB limita a escala de desenho a 40% no perfil padrão, preservando valores menores. No Personalizado aplica a redução somente quando a escala salva é 50%. Pode reduzir detalhe de objetos distantes. Não desliga RT, não altera o multiplicador nem reduz diretamente o detalhe das texturas.
+
+Comparar o mesmo local, horário e câmera, primeiro parado e depois girando e dirigindo. Conferir no log a escala efetiva e se cessaram as oscilações de brilho. Testar FPS e folga DXGI por duas horas. A correção visual, a redução de memória e os 30 FPS sustentados ainda não foram confirmados. Sem publicação ou instalação automática. O histórico do motor e as instruções de compilação estão no pacote de fontes.

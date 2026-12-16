@@ -577,6 +577,7 @@ const SHEREX_LARP_ENV_KEYS: &[&str] = &[
     "LARP_KEPT_MIPS_MB",
     "LARP_MEM_LOG",
     "LARP_SEND_AS_PREPARED",
+    "LARP_SUN_TILE_PACK",
     "LARP_RT_FAST_TRACE",
     "LARP_ALIAS_DIRECT",
     "LARP_PLACE_MOVE",
@@ -619,6 +620,29 @@ fn menu_lang(lang: &str) -> Option<&'static str> {
         Some("en")
     } else {
         None
+    }
+}
+
+// Keep the shader choice identical in offline preparation and play.
+fn stable_light(child: &mut Command, vram: usize, draw: Option<&str>, custom: bool) {
+    child.env("LARP_SUN_TILE_PACK", "0").env("LARP_SEND_AS_PREPARED", "0");
+    if (4 << 30..9 << 30).contains(&vram) {
+        let pct = draw.and_then(|s| s.strip_suffix('%')).and_then(|s| s.parse::<u32>().ok());
+        if pct.is_none_or(|p| p > 40) && (!custom || pct == Some(50)) {
+            child.env("LARP_DRAW_SCALE", "40%");
+        }
+    }
+}
+
+#[test]
+fn light4_uses_one_submission_and_respects_lower_draw_distance() {
+    for (gb, draw, expected) in [(8, "50%", Some("40%")), (8, "30%", None), (12, "50%", None)] {
+        let mut c = Command::new("vodka.exe");
+        stable_light(&mut c, gb << 30, Some(draw), false);
+        let val = |key: &str| c.get_envs().find(|(k,_)| *k == key).and_then(|(_,v)| v?.to_str());
+        assert_eq!(val("LARP_SUN_TILE_PACK"), Some("0"));
+        assert_eq!(val("LARP_SEND_AS_PREPARED"), Some("0"));
+        assert_eq!(val("LARP_DRAW_SCALE"), expected);
     }
 }
 
@@ -984,6 +1008,10 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
                     "LARP_SEND_AS_PREPARED", "LARP_FSR_VERSION", "LARP_RT_FAST_TRACE"] {
             child.env_remove(key);
         }
+    }
+    if !nvidia_core(root) && root.join("sherex-076.marker").is_file() {
+        stable_light(&mut child, crate::hardware::detect().vram(),
+            saved_settings.get("draw_scale").map(String::as_str), launch.sherex_custom);
     }
     if kind == Kind::Shaders {
         return Ok(child);

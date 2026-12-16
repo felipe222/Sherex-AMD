@@ -21,3 +21,7 @@ cargo test --locked --release -j 3 -p larp-gpu --lib --config 'profile.release.p
 ```
 
 Saída em motor/target/release/vodka.exe. Para o launcher, usar pnpm install --frozen-lockfile e pnpm build e depois cargo build --locked --release em sherex/launcher/src-tauri com as dependências do Tauri disponíveis. Manter a estrutura de diretórios. O pacote não traz os dados do jogo, caches, saves, histórico Git ou dependências instaladas.
+
+## Light 4
+
+O launcher desta revisão usa VODKA_BUILD_ID=sherex-2.5.28-v076-light4. Compilar o motor Reclaim 3 com a identificação original. Ver Light4.md.
