@@ -1,0 +1,458 @@
+[
+ [
+  "^Fetching checksums for v(.+?)…$",
+  "Buscando a soma de verificação da v$1…"
+ ],
+ [
+  "^Downloading Sherex (AMD|RDNA) v(.+?)…$",
+  "Baixando o Sherex $1 v$2…"
+ ],
+ [
+  "^Verifying SHA-256 checksum…$",
+  "Conferindo o SHA-256…"
+ ],
+ [
+  "^Installing Sherex (AMD|RDNA) v(.+?)…$",
+  "Instalando o Sherex $1 v$2…"
+ ],
+ [
+  "^Updated to v(.+?) — restarting Sherex (AMD|RDNA)…$",
+  "Atualizado para a v$1 — reabrindo o Sherex $2…"
+ ],
+ [
+  "^Starting update…$",
+  "Começando a atualização…"
+ ],
+ [
+  "^Found (.+?) foreign file\\(s\\) in shader-replace \\(Victory \\/ ReVictory shader pack detected via \\.shader-pack-version\\)\\. Foreign shader packs use a different layout and cause missing pipelines \\/ a black 3D world\\.$",
+  "$1 arquivo(s) externo(s) encontrado(s) no shader-replace (pacote de shaders Victory / ReVictory detectado pelo .shader-pack-version). Pacotes de shaders externos usam outra estrutura e causam pipelines faltando / mundo 3D preto."
+ ],
+ [
+  "^Warning: found (.+?) foreign file\\(s\\) in shader-replace(.*?) — foreign shader packs can cause missing pipelines or a black 3D world\\. Open PC Setup -> Remove foreign shaders to clean it\\.$",
+  "Aviso: $1 arquivo(s) externo(s) encontrado(s) no shader-replace$2 — pacotes de shaders externos podem causar pipelines faltando ou um mundo 3D preto. Abra Ajuste do PC -> Remover shaders externos para limpar."
+ ],
+ [
+  "^Found (.+?) unrecognized file\\(s\\) in shader-replace \\((.+?) foreign \\.dxil\\)\\. Mixing shader packs from other forks \\(Victory, LarpCity, etc\\.\\) causes missing pipelines and a black 3D world\\.$",
+  "$1 arquivo(s) não reconhecido(s) no shader-replace ($2 .dxil externos). Misturar pacotes de shaders de outros forks (Victory, LarpCity etc.) causa pipelines faltando e um mundo 3D preto."
+ ],
+ [
+  "^(.+?) stopped on an internal VODKA error(.*?): (.+?)\\. Update VODKA to the latest version; if it still happens, report it on GitHub with your logs \\(Console → Open Logs Folder\\)\\.$",
+  "$1 parou num erro interno do VODKA$2: $3. Atualize o VODKA para a versão mais recente; se continuar, reporte no GitHub com seus logs (Console → Abrir pasta de logs)."
+ ],
+ [
+  "^(.+?) running: it can swap triggers and bumpers or send each button twice\\. Close it while playing \\(VODKA reads Xbox, PlayStation and most pads directly\\)\\.$",
+  "$1 aberto: ele pode trocar gatilhos e bumpers ou enviar cada botão duas vezes. Feche-o enquanto joga (o VODKA lê controles Xbox, PlayStation e a maioria dos outros diretamente)."
+ ],
+ [
+  "^Custom and small \\(up to (.+?) GB; commit limit ~(.+?) GB\\)\\. The game and shader compiler can crash with os error 1455 \\/ 0xC0000409 when commit runs out\\.$",
+  "Personalizado e pequeno (até $1 GB; limite de confirmação ~$2 GB). O jogo e o compilador de shaders podem crashar com os error 1455 / 0xC0000409 quando a memória confirmada acaba."
+ ],
+ [
+  "^System managed, but only (.+?) GB free on (.+?) — Windows needs ~20 GB free to grow the pagefile or the game can crash with os error 1455\\.$",
+  "Gerenciado pelo sistema, mas só $1 GB livres em $2 — o Windows precisa de ~20 GB livres para aumentar o arquivo de paginação, senão o jogo pode crashar com os error 1455."
+ ],
+ [
+  "^(.+?)\\. VODKA is tuned and tested on NVIDIA only; AMD cards often crash in the shader compiler\\. LarpCity has a separate AMD build\\.$",
+  "$1. O VODKA é ajustado e testado só em NVIDIA; placas AMD costumam crashar no compilador de shaders. O LarpCity tem uma build separada para AMD."
+ ],
+ [
+  "^Found (.+?) unrecognized extra file\\(s\\) in shader-replace\\. Clean them so only VODKA's shipped shaders remain\\.$",
+  "$1 arquivo(s) extra(s) não reconhecido(s) no shader-replace. Limpe para ficar só com os shaders que vêm com o VODKA."
+ ],
+ [
+  "^(.+?) stopped on an error the game or a graphics component did not handle \\(0xE06D7363\\): the game said \"(.+?)\"$",
+  "$1 parou num erro que o jogo ou um componente gráfico não tratou (0xE06D7363): o jogo disse \"$2\""
+ ],
+ [
+  "^(.+?) running: its overlay can crash Frame Generation or cost frames\\. Close it if you have problems\\.$",
+  "$1 aberto: o overlay dele pode crashar a geração de quadros ou custar FPS. Feche-o se tiver problemas."
+ ],
+ [
+  "^(.+?) GB RAM: 16 GB or more is needed; keep the pagefile System Managed and close other apps\\.$",
+  "$1 GB de RAM: são necessários 16 GB ou mais; deixe a paginação como Gerenciada pelo sistema e feche outros apps."
+ ],
+ [
+  "^(.+?) stopped on an error the game or a graphics component did not handle \\(0xE06D7363\\) \\((.+?)\\)$",
+  "$1 parou num erro que o jogo ou um componente gráfico não tratou (0xE06D7363) ($2)"
+ ],
+ [
+  "^Removed (.+?) foreign file\\(s\\) from shader-replace\\. Run Prepare Shaders once if needed\\.$",
+  "$1 arquivo(s) externo(s) removido(s) do shader-replace. Rode Preparar shaders uma vez se precisar."
+ ],
+ [
+  "^(.+?) stopped on an error the game or a graphics component did not handle \\(0xE06D7363\\)$",
+  "$1 parou num erro que o jogo ou um componente gráfico não tratou (0xE06D7363)"
+ ],
+ [
+  "^(.+?) Older than (.+?)\\.(.+?): update for DLSS 4 \\/ Frame Generation and fewer driver resets\\.$",
+  "$1 Mais antiga que $2.$3: atualize para ter DLSS 4 / geração de quadros e menos resets do driver."
+ ],
+ [
+  "^Only (.+?) GB free on the shader cache drive: keep at least 20 GB free\\.$",
+  "Só $1 GB livres no disco do cache de shaders: mantenha pelo menos 20 GB livres."
+ ],
+ [
+  "^Could not check for updates on GitHub: (.+?); the release page: (.+?)$",
+  "Não foi possível procurar atualizações no GitHub: $1; a página da release: $2"
+ ],
+ [
+  "^Could not replace (.+?) — close VODKA \\/ the game before updating$",
+  "Não foi possível substituir $1 — feche o VODKA / o jogo antes de atualizar"
+ ],
+ [
+  "^sherex-compat\\.json names a release that is no version: (.+?)$",
+  "o sherex-compat.json indica uma release que não é uma versão: $1"
+ ],
+ [
+  "^Clean \\((.+?) VODKA shader files, no foreign shader packs\\)\\.$",
+  "Limpo ($1 arquivos de shader do VODKA, nenhum pacote de shaders externo)."
+ ],
+ [
+  "^SHA256SUMS\\.txt did not contain a SHA-256 entry for (.+?)$",
+  "O SHA256SUMS.txt não tem uma entrada SHA-256 para $1"
+ ],
+ [
+  "^Backing up running launcher in (.+?) before replacement$",
+  "Fazendo backup do launcher em execução em $1 antes de substituir"
+ ],
+ [
+  "^Virtual key code must be between 0x01 and 0xFE: (.+?)$",
+  "O código de tecla virtual deve estar entre 0x01 e 0xFE: $1"
+ ],
+ [
+  "^bindings\\.ini line (.+?): invalid VehicleAutoCenter$",
+  "bindings.ini linha $1: VehicleAutoCenter inválido"
+ ],
+ [
+  "^bindings\\.ini line (.+?): invalid WheelWeaponSwitch$",
+  "bindings.ini linha $1: WheelWeaponSwitch inválido"
+ ],
+ [
+  "^SHA-256 mismatch: (.+?) does not match a file for (.+?)$",
+  "SHA-256 não confere: $1 não corresponde a um arquivo de $2"
+ ],
+ [
+  "^bindings\\.ini line (.+?): invalid KeyboardDriving$",
+  "bindings.ini linha $1: KeyboardDriving inválido"
+ ],
+ [
+  "^(.+?)\\. VODKA is tuned and tested on NVIDIA only\\.$",
+  "$1. O VODKA é ajustado e testado só em NVIDIA."
+ ],
+ [
+  "^SHA-256 mismatch for (.+?)\\. Expected (.+?), received (.+?)$",
+  "SHA-256 não confere para $1. Esperado $2, recebido $3"
+ ],
+ [
+  "^bindings\\.ini line (.+?): invalid AimSensitivity$",
+  "bindings.ini linha $1: AimSensitivity inválido"
+ ],
+ [
+  "^bindings\\.ini line (.+?): invalid NativeActions$",
+  "bindings.ini linha $1: NativeActions inválido"
+ ],
+ [
+  "^bindings\\.ini line (.+?): expected Key = Value$",
+  "bindings.ini linha $1: esperado Chave = Valor"
+ ],
+ [
+  "^sherex-compat\\.json: schema (.+?) is not known$",
+  "sherex-compat.json: esquema $1 desconhecido"
+ ],
+ [
+  "^bindings\\.ini line (.+?): invalid Sensitivity$",
+  "bindings.ini linha $1: Sensitivity inválido"
+ ],
+ [
+  "^(.+?) is not a verified file or archive for (.+?)$",
+  "$1 não é um arquivo ou pacote verificado para $2"
+ ],
+ [
+  "^bindings\\.ini line (.+?): invalid SprintMode$",
+  "bindings.ini linha $1: SprintMode inválido"
+ ],
+ [
+  "^bindings\\.ini line (.+?): unknown binding '(.+?)'$",
+  "bindings.ini linha $1: atalho desconhecido '$2'"
+ ],
+ [
+  "^SHA256SUMS\\.txt download returned HTTP (.+?)$",
+  "O download do SHA256SUMS.txt retornou HTTP $1"
+ ],
+ [
+  "^SHA-256 mismatch for (.+?): expected (.+?), got (.+?)$",
+  "SHA-256 não confere para $1: esperado $2, recebido $3"
+ ],
+ [
+  "^bindings\\.ini line (.+?): invalid NativeAim$",
+  "bindings.ini linha $1: NativeAim inválido"
+ ],
+ [
+  "^bindings\\.ini line (.+?): invalid MenuMouse$",
+  "bindings.ini linha $1: MenuMouse inválido"
+ ],
+ [
+  "^Matches the recommendation for (.+?) GB: (.+?)\\.$",
+  "Bate com a recomendação para $1 GB: $2."
+ ],
+ [
+  "^No release (.+?) with a package on GitHub$",
+  "Nenhuma release $1 com pacote no GitHub"
+ ],
+ [
+  "^bindings\\.ini line (.+?): invalid InvertY$",
+  "bindings.ini linha $1: InvertY inválido"
+ ],
+ [
+  "^bindings\\.ini line (.+?): invalid Prompts$",
+  "bindings.ini linha $1: Prompts inválido"
+ ],
+ [
+  "^(.+?) GB free on the shader cache drive\\.$",
+  "$1 GB livres no disco do cache de shaders."
+ ],
+ [
+  "^Archive member (.+?) exceeded size limit$",
+  "O item $1 do pacote excedeu o limite de tamanho"
+ ],
+ [
+  "^Missing: (.+?)\\. Re-copy your game dump\\.$",
+  "Faltando: $1. Copie de novo o dump do jogo."
+ ],
+ [
+  "^Archive member (.+?) exceeds size limit$",
+  "O item $1 do pacote excede o limite de tamanho"
+ ],
+ [
+  "^(.+?) must be a positive number of MB$",
+  "$1 deve ser um número positivo de MB"
+ ],
+ [
+  "^(.+?) exceeds the download size limit$",
+  "$1 excede o limite de tamanho de download"
+ ],
+ [
+  "^Checking (.+?) for Sherex AMD updates$",
+  "Procurando atualizações do Sherex AMD em $1"
+ ],
+ [
+  "^bindings\\.ini line (.+?): invalid key$",
+  "bindings.ini linha $1: tecla inválida"
+ ],
+ [
+  "^Finding (.+?) in the runtime archive$",
+  "Procurando $1 no pacote do runtime"
+ ],
+ [
+  "^Invalid hex virtual key code: (.+?)$",
+  "Código de tecla virtual hexadecimal inválido: $1"
+ ],
+ [
+  "^Update download returned HTTP (.+?)$",
+  "O download da atualização retornou HTTP $1"
+ ],
+ [
+  "^Select the folder containing (.+?)$",
+  "Selecione a pasta que contém $1"
+ ],
+ [
+  "^Removing foreign shader file (.+?)$",
+  "Removendo arquivo de shader externo $1"
+ ],
+ [
+  "^Reading the (.+?) release response$",
+  "Lendo a resposta da release $1"
+ ],
+ [
+  "^Parsing the (.+?) release metadata$",
+  "Lendo os metadados da release $1"
+ ],
+ [
+  "^(.+?) exceeds the file size limit$",
+  "$1 excede o limite de tamanho de arquivo"
+ ],
+ [
+  "^Updated to v(.+?) — restarting (.+?)…$",
+  "Atualizado para v$1 — reiniciando $2…"
+ ],
+ [
+  "^Unsupported key binding: (.+?)$",
+  "Atalho não suportado: $1"
+ ],
+ [
+  "^Unknown keybind action '(.+?)'$",
+  "Ação de atalho desconhecida '$1'"
+ ],
+ [
+  "^Select an existing \\.(.+?) file$",
+  "Selecione um arquivo .$1 existente"
+ ],
+ [
+  "^(.+?) ended with exit code (.+?) \\((.+?)\\)$",
+  "$1 fechou com código de saída $2 ($3)"
+ ],
+ [
+  "^Fetching checksums for v(.+?)…$",
+  "Buscando os checksums da v$1…"
+ ],
+ [
+  "^Downloading Sherex AMD v(.+?)…$",
+  "Baixando o Sherex AMD v$1…"
+ ],
+ [
+  "^Reading process output: (.+?)$",
+  "Lendo a saída do processo: $1"
+ ],
+ [
+  "^(.+?) v(.+?) is already up to date$",
+  "$1 v$2 já está atualizado"
+ ],
+ [
+  "^Discord answered HTTP (.+?)$",
+  "O Discord respondeu HTTP $1"
+ ],
+ [
+  "^Recommended for (.+?) GB: (.+?)\\.$",
+  "Recomendado para $1 GB: $2."
+ ],
+ [
+  "^Creating temp file in (.+?)$",
+  "Criando arquivo temporário em $1"
+ ],
+ [
+  "^Nothing to apply for (.+?)$",
+  "Nada para aplicar em $1"
+ ],
+ [
+  "^Invalid theme color (.+?)$",
+  "Cor de tema inválida: $1"
+ ],
+ [
+  "^(.+?) is a launch setting$",
+  "$1 é uma configuração de inicialização"
+ ],
+ [
+  "^(.+?) ended unexpectedly$",
+  "$1 fechou inesperadamente"
+ ],
+ [
+  "^Installing updated (.+?)$",
+  "Instalando $1 atualizado"
+ ],
+ [
+  "^Not a release tag: (.+?)$",
+  "Não é uma tag de release: $1"
+ ],
+ [
+  "^Custom, up to (.+?) GB\\.$",
+  "Personalizado, até $1 GB."
+ ],
+ [
+  "^: the game said \"(.+?)\"$",
+  ": o jogo disse \"$1\""
+ ],
+ [
+  "^Invalid value for (.+?)$",
+  "Valor inválido para $1"
+ ],
+ [
+  "^No game saves in (.+?)$",
+  "Nenhum save do jogo em $1"
+ ],
+ [
+  "^Unknown setting (.+?)$",
+  "Configuração desconhecida: $1"
+ ],
+ [
+  "^Creating folder (.+?)$",
+  "Criando a pasta $1"
+ ],
+ [
+  "^(.+?) does not exist$",
+  "$1 não existe"
+ ],
+ [
+  "^(.+?) returned HTTP (.+?)$",
+  "$1 retornou HTTP $2"
+ ],
+ [
+  "^Installing (.+?) v(.+?)…$",
+  "Instalando $1 v$2…"
+ ],
+ [
+  "^Downloading (.+?)$",
+  "Baixando $1"
+ ],
+ [
+  "^Replacing (.+?): (.+?)$",
+  "Substituindo $1: $2"
+ ],
+ [
+  "^Relaunching (.+?)$",
+  "Reabrindo $1"
+ ],
+ [
+  "^Installing (.+?)$",
+  "Instalando $1"
+ ],
+ [
+  "^Extracting (.+?)$",
+  "Extraindo $1"
+ ],
+ [
+  "^(.+?) is a file$",
+  "$1 é um arquivo"
+ ],
+ [
+  "^Version (.+?)\\.(.+?)\\.$",
+  "Versão $1.$2."
+ ],
+ [
+  "^Verifying (.+?)$",
+  "Verificando $1"
+ ],
+ [
+  "^Replacing (.+?)$",
+  "Substituindo $1"
+ ],
+ [
+  "^Starting (.+?)$",
+  "Iniciando $1"
+ ],
+ [
+  "^(.+?) finished$",
+  "$1 terminou"
+ ],
+ [
+  "^Creating (.+?)$",
+  "Criando $1"
+ ],
+ [
+  "^Removing (.+?)$",
+  "Removendo $1"
+ ],
+ [
+  "^Reading (.+?)$",
+  "Lendo $1"
+ ],
+ [
+  "^Opening (.+?)$",
+  "Abrindo $1"
+ ],
+ [
+  "^(.+?) GB RAM\\.$",
+  "$1 GB de RAM."
+ ],
+ [
+  "^Copying (.+?)$",
+  "Copiando $1"
+ ],
+ [
+  "^Writing (.+?)$",
+  "Gravando $1"
+ ],
+ [
+  "^Staging (.+?)$",
+  "Preparando $1"
+ ]
+]

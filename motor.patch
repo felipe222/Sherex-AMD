@@ -1,0 +1,641 @@
+diff --git a/apps/larp/src/agility.rs b/apps/larp/src/agility.rs
+index 5debaa9..4ea0138 100644
+--- a/apps/larp/src/agility.rs
++++ b/apps/larp/src/agility.rs
+@@ -14,10 +14,10 @@
+ //! `vodka.exe`. vkd3d-proton reads neither export.
+ 
+ /// The version of the runtime in `D3D12\` (`D3D12_SDK_VERSION` of package
+-/// 1.620.2).
++/// 1.621.0).
+ #[unsafe(no_mangle)]
+ #[used]
+-pub static D3D12SDKVersion: u32 = 620;
++pub static D3D12SDKVersion: u32 = 621;
+ 
+ /// A pointer to a constant string, as the export is declared in C
+ /// (`const char*`).
+diff --git a/apps/larp/src/main.rs b/apps/larp/src/main.rs
+index b1b7384..2552431 100644
+--- a/apps/larp/src/main.rs
++++ b/apps/larp/src/main.rs
+@@ -248,6 +248,20 @@ enum Console {
+ }
+ 
+ fn main() -> Result<()> {
++    // SAFETY: Windows process setup before any workers or logging.
++    #[cfg(windows)]
++    {
++        if std::env::var_os("LARP_SUN_TILE_PACK").is_none() {
++            unsafe { std::env::set_var("LARP_SUN_TILE_PACK", std::env::var_os("SHEREX_SUN_TILES").unwrap_or_else(|| "1".into())) };
++        }
++        // Prevent the old Sherex launcher from injecting the 0.7.0 wide heap shaders.
++        if let Ok(exe) = std::env::current_exe() {
++            let shaders = exe.with_file_name("shader-replace");
++            if exe.with_file_name("sherex-076.marker").is_file() {
++                unsafe { std::env::set_var("LARP_SHADER_REPLACE", shaders) };
++            }
++        }
++    }
+     #[cfg(windows)]
+     tune_allocator();
+     larp_core::logging::init();
+diff --git a/crates/larp-gpu/src/heaps.rs b/crates/larp-gpu/src/heaps.rs
+index c1457e6..8640138 100644
+--- a/crates/larp-gpu/src/heaps.rs
++++ b/crates/larp-gpu/src/heaps.rs
+@@ -702,9 +702,9 @@ fn release(kind: Kind, released: Option<Heap>) {
+ 
+ fn card_spare_idle_ms(f: crate::cardmem::Figures, tight: bool) -> Option<u64> {
+     if f.over_budget() {
+-        Some(OVER_BUDGET_IDLE_MS)
++        Some(crate::smoother::spare_idle_ms(OVER_BUDGET_IDLE_MS))
+     } else if tight && f.budget != 0 && f.used >= f.target() {
+-        Some(SPARE_IDLE_MS)
++        Some(crate::smoother::spare_idle_ms(SPARE_IDLE_MS))
+     } else {
+         None
+     }
+diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
+index e13ecb6..ac39822 100644
+--- a/crates/larp-gpu/src/host.rs
++++ b/crates/larp-gpu/src/host.rs
+@@ -920,20 +920,26 @@ fn sweep() {
+     static LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+     let now = now_ms();
+     let last = LAST.load(Ordering::Relaxed);
+-    if now < last + 1000
+-        || LAST
+-            .compare_exchange(last, now, Ordering::Relaxed, Ordering::Relaxed)
+-            .is_err()
++    let regular = now.saturating_sub(last) >= 1000
++        && LAST.compare_exchange(last, now, Ordering::Relaxed, Ordering::Relaxed).is_ok();
++    if regular {
++        crate::pipeline::save_lists_soon();
++        crate::drivercache::start();
++        crate::smoother::sample();
++        crate::shadow::let_go_idle();
++        let finished = finished();
++        crate::shadow::trim_uploads(finished, now);
++        crate::heapfeed::trim_uploads(finished, now);
++    }
++    // Only the small empty-heap pass runs faster. Never accelerate texture
++    // eviction, map walks, upload recycling or pipeline maintenance.
++    static TRIM: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++    let prior = TRIM.load(Ordering::Relaxed);
++    if now.saturating_sub(prior) >= crate::smoother::interval()
++        && TRIM.compare_exchange(prior, now, Ordering::Relaxed, Ordering::Relaxed).is_ok()
+     {
+-        return;
++        crate::heaps::trim_idle_card_spare();
+     }
+-    crate::pipeline::save_lists_soon();
+-    crate::drivercache::start();
+-    crate::shadow::let_go_idle();
+-    crate::heaps::trim_idle_card_spare();
+-    let finished = finished();
+-    crate::shadow::trim_uploads(finished, now);
+-    crate::heapfeed::trim_uploads(finished, now);
+ }
+ 
+ /// Detach completed leases while the pool is locked. The native allocator
+diff --git a/crates/larp-gpu/src/lib.rs b/crates/larp-gpu/src/lib.rs
+index 5c8ed1a..5af01fe 100644
+--- a/crates/larp-gpu/src/lib.rs
++++ b/crates/larp-gpu/src/lib.rs
+@@ -113,6 +113,7 @@ pub mod rootsize;
+ mod renderopt;
+ mod rt;
+ mod sampler;
++mod smoother;
+ pub mod shader_cache;
+ pub mod shader_replace;
+ pub mod sharpen;
+diff --git a/crates/larp-gpu/src/mips.rs b/crates/larp-gpu/src/mips.rs
+index 56095be..aec825e 100644
+--- a/crates/larp-gpu/src/mips.rs
++++ b/crates/larp-gpu/src/mips.rs
+@@ -2583,6 +2583,11 @@ impl Store {
+             return;
+         };
+         self.limit = kept_limit(f.target(), kept_cap());
++        // Bound all releases in this frame too, even after the first trim.
++        // Only unbound entries in the reuse cache are eligible.
++        if f.over_budget() && crate::smoother::level_now() == 4 {
++            self.limit = 0;
++        }
+         self.trim_to_limit(frame);
+         let going: u64 = self.going.iter().map(|g| g.2).sum();
+         let asked = f.used.saturating_add(f.reserve()).saturating_sub(f.target());
+diff --git a/crates/larp-gpu/src/overlay/perf.rs b/crates/larp-gpu/src/overlay/perf.rs
+index 3d74db5..7f75c23 100644
+--- a/crates/larp-gpu/src/overlay/perf.rs
++++ b/crates/larp-gpu/src/overlay/perf.rs
+@@ -629,7 +629,9 @@ mod sampler {
+         bytes as f64 / f64::from(1u32 << 30)
+     }
+ 
+-    fn vram_rows(used: u64, target: Option<u64>, budget: u64) -> [Row; 2] {
++    fn vram_rows(used: u64, target: Option<u64>, budget: u64) -> [Row; 3] {
++        let (percent, over) = crate::smoother::hud(used, budget);
++        let smooth = if over { line("Smoother", "offlimit", Tone::Fixed) } else { line("Smoother", format!("{percent}%"), Tone::Value) };
+         let tone = if used > budget { Tone::Fixed } else { Tone::Value };
+         let used = gb(used);
+         let usage = match target.map(gb) {
+@@ -640,7 +642,7 @@ mod sampler {
+             }
+             None => format!("used {used:.1} GB"),
+         };
+-        [line("VRAM", usage, tone), line("DXGI budget", format!("{:.1} GB", gb(budget)), Tone::Value)]
++        [line("VRAM", usage, tone), smooth, line("DXGI budget", format!("{:.1} GB", gb(budget)), Tone::Value)]
+     }
+ 
+     /// A size as the pools' rows give it: GB with a decimal from 1 GB on,
+@@ -913,7 +915,7 @@ mod sampler {
+         fn vram_rows_distinguish_target_from_dxgi_budget() {
+             let rows = vram_rows(10 << 30, Some(8 << 30), 9 << 30);
+             assert_eq!(rows[0], line("VRAM", "used 10.0  target 8.0 GB", Tone::Fixed));
+-            assert_eq!(rows[1], line("DXGI budget", "9.0 GB", Tone::Value));
++            assert_eq!(rows[2], line("DXGI budget", "9.0 GB", Tone::Value));
+             let rows = vram_rows(9 << 30, Some(8 << 30), 9 << 30);
+             assert_eq!(rows[0].spans[1].tone, Tone::Value);
+             let rows = vram_rows(8 << 30, None, 9 << 30);
+diff --git a/crates/larp-gpu/src/pager.rs b/crates/larp-gpu/src/pager.rs
+index 064cff1..89afa3f 100644
+--- a/crates/larp-gpu/src/pager.rs
++++ b/crates/larp-gpu/src/pager.rs
+@@ -471,7 +471,9 @@ fn lower_categories() {
+     let process = crate::cardmem::figures().map_or(0, |f| f.budget);
+     // Apply PR #746 only to a discrete NVIDIA adapter under Wine.
+     let nvidia_wine = physical != 0 && crate::host::on_wine() && larp_shader::emit::host_nvidia();
+-    let asked = auto_category_target(asked, process, physical, nvidia_wine);
++    let tuned = crate::smoother::preset(asked, process, physical, larp_shader::emit::host_is_amd());
++    let source = if tuned != asked { "Sherex Smoother preset" } else { source };
++    let asked = auto_category_target(tuned, process, physical, nvidia_wine);
+     if asked == 0 {
+         return;
+     }
+diff --git a/crates/larp-gpu/src/sampler.rs b/crates/larp-gpu/src/sampler.rs
+index 86d68b6..47796df 100644
+--- a/crates/larp-gpu/src/sampler.rs
++++ b/crates/larp-gpu/src/sampler.rs
+@@ -27,7 +27,7 @@ struct Fields {
+ }
+ 
+ impl Fields {
+-    fn host(&self) -> D3D12_SAMPLER_DESC {
++    fn host(&self, enhance: bool) -> D3D12_SAMPLER_DESC {
+         let linear = |f: u32| u32::from(f == 1 || f == 3);
+         let aniso = self.mag >= 2 || self.min >= 2;
+         // The console compares when the instruction says so, with the
+@@ -42,7 +42,15 @@ impl Fields {
+             2 => 3,
+             _ => u32::from(compares),
+         };
+-        let filter = if aniso {
++        // Restrict the 2x fallback to ordinary trilinear wrapping samplers.
++        // Point, depth/shadow, clamped surfaces and reduction filters keep
++        // the console sampler. An already anisotropic sampler keeps its level.
++        let af2 = enhance
++            && self.mag == 1 && self.min == 1 && self.mip == 2
++            && reduction == 0 && self.max_lod > self.min_lod
++            && self.address[0] == D3D12_TEXTURE_ADDRESS_MODE_WRAP.0 as u32
++            && self.address[1] == D3D12_TEXTURE_ADDRESS_MODE_WRAP.0 as u32;
++        let filter = if aniso || af2 {
+             0x55
+         } else {
+             linear(self.min) << 4 | linear(self.mag) << 2 | u32::from(self.mip == 2)
+@@ -56,6 +64,8 @@ impl Fields {
+             MipLODBias: self.bias,
+             MaxAnisotropy: if aniso {
+                 self.anisotropy.clamp(1, 16)
++            } else if af2 {
++                2
+             } else {
+                 1
+             },
+@@ -77,6 +87,16 @@ impl Fields {
+ /// minimum and maximum LOD, LOD bias, secondary bias, anisotropy, its bias
+ /// and threshold, comparison, border color, then tuning words.
+ pub(crate) fn console(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
++    static AF2: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    let enhance = *AF2.get_or_init(|| {
++        let enabled = std::env::var("SHEREX_TEXTURE_AF").map_or(true, |v| v.trim() == "2");
++        tracing::info!(extra_af2 = enabled, "samplers: optional anisotropic filtering (SHEREX_TEXTURE_AF=2)");
++        enabled
++    });
++    console_with_af(words, enhance)
++}
++
++fn console_with_af(words: &[u32; 27], enhance: bool) -> D3D12_SAMPLER_DESC {
+     let f = |i: usize| f32::from_bits(words[i]);
+     Fields {
+         mag: words[1],
+@@ -91,12 +111,34 @@ pub(crate) fn console(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
+         compare: words[16],
+         border: [f(17), f(18), f(19), f(20)],
+     }
+-    .host()
++    .host(enhance)
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+-    use super::console;
++    use super::{console, console_with_af};
++
++    #[test]
++    fn af2_only_upgrades_wrapping_trilinear_colour_samplers() {
++        let mut w = [0u32; 27];
++        w[1..=3].copy_from_slice(&[1, 1, 2]);
++        w[6..=8].fill(1);
++        w[10] = 8.0f32.to_bits();
++        let native = console_with_af(&w, false);
++        let enhanced = console_with_af(&w, true);
++        assert_eq!(enhanced.MaxAnisotropy, 2);
++        assert_eq!(enhanced.Filter.0, 0x55);
++        assert_eq!(enhanced.MinLOD, native.MinLOD);
++        assert_eq!(enhanced.MaxLOD, native.MaxLOD);
++        for (word, other) in [(1, 0), (3, 0), (5, 1), (6, 3), (16, 2)] {
++            let mut excluded = w;
++            excluded[word] = other;
++            assert_eq!(console_with_af(&excluded, true).Filter, console_with_af(&excluded, false).Filter);
++        }
++        w[1] = 3;
++        w[13] = 8;
++        assert_eq!(console_with_af(&w, true).MaxAnisotropy, 8);
++    }
+ 
+     #[test]
+     fn console_passes_title_bias_to_the_shared_policy_unchanged() {
+diff --git a/crates/larp-gpu/src/shadow.rs b/crates/larp-gpu/src/shadow.rs
+index 3194414..9d4d296 100644
+--- a/crates/larp-gpu/src/shadow.rs
++++ b/crates/larp-gpu/src/shadow.rs
+@@ -2099,7 +2099,7 @@ fn let_go_idle_with<T>(
+     if !have_windows {
+         return;
+     }
+-    let idle_ms = crate::host::ram_idle_ms(available);
++    let idle_ms = crate::smoother::copy_idle_ms(crate::host::ram_idle_ms(available));
+     // Pre-filter under the shared read lock so active sweeps never stall
+     // recording threads on `LOOSE.write()` when zero windows are eligible,
+     // and only candidate keys are re-verified under the exclusive write lock.
+diff --git a/crates/larp-gpu/src/smoother.rs b/crates/larp-gpu/src/smoother.rs
+new file mode 100644
+index 0000000..d39a7db
+--- /dev/null
++++ b/crates/larp-gpu/src/smoother.rs
+@@ -0,0 +1,215 @@
++//! Sherex VRAM pressure. Sample once per second; reclaim only unreferenced resources.
++//! LARP_SMOOTHER=0 leaves native streaming and idle timeouts intact.
++use std::sync::OnceLock;
++use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
++
++static STATE: AtomicU8 = AtomicU8::new(0);
++
++fn next(prev: u8, used: u64, target: u64, budget: u64) -> u8 {
++    if budget == 0 {
++        return 0;
++    }
++    // Enter emergency on a real overrun. Retain effort through brief dips.
++    if used > budget {
++        return match prev {
++            0..=5 => 6,
++            6..=7 => 8,
++            _ => (prev + 2).min(12),
++        };
++    }
++    let floor = if budget - used <= 128 << 20 {
++        8
++    } else if target != 0 && used >= target {
++        3
++    } else if target != 0 && target - used <= 224 << 20 {
++        1
++    } else {
++        0
++    };
++    if prev < floor {
++        (prev + 3).min(floor)
++    } else {
++        prev.saturating_sub(1).max(floor)
++    }
++}
++
++pub(crate) fn copy_idle_ms(normal: u64) -> u64 {
++    match level_now() {
++        4 => normal.min(1_000),
++        3 => normal.min(2_000),
++        _ => normal,
++    }
++}
++
++// Only adjust the Sherex 2800 MiB preset on small discrete AMD adapters.
++// Keep the native required-load pool intact. Never rewrite live counters.
++pub(crate) fn preset(asked: u64, process: u64, physical: u64, amd: bool) -> u64 {
++    if amd
++        && asked == 2800 << 20
++        && (4 << 30..=8 << 30).contains(&physical)
++        && (4 << 30..=8 << 30).contains(&process)
++        && enabled()
++    {
++        return asked.min((process * 3 / 8) & !0xffff);
++    }
++    asked
++}
++
++pub(crate) fn level_now() -> u8 {
++    if !enabled() {
++        return 0;
++    }
++    level(STATE.load(Relaxed))
++}
++
++/// 0 calm, 1 tight, 2..4 the harder levels (25% steps for the HUD).
++fn level(state: u8) -> u8 {
++    match state {
++        0 => 0,
++        1 => 1,
++        2..=4 => 2,
++        5..=7 => 3,
++        _ => 4,
++    }
++}
++
++fn enabled() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    *ON.get_or_init(|| {
++        let on = std::env::var("LARP_SMOOTHER")
++            .map(|v| !matches!(v.trim(), "0" | "off" | "false"))
++            .unwrap_or(true);
++        tracing::info!(
++            on,
++            "host memory: the pressure levels are live (LARP_SMOOTHER)"
++        );
++        on
++    })
++}
++
++/// The plain cadence, in ms (`LARP_SMOOTHER_BASE_MS`), 100 to 10000.
++fn base_ms() -> u64 {
++    static BASE: OnceLock<u64> = OnceLock::new();
++    *BASE.get_or_init(|| {
++        std::env::var("LARP_SMOOTHER_BASE_MS")
++            .ok()
++            .and_then(|v| v.trim().parse::<u64>().ok())
++            .map_or(1000, |ms| ms.clamp(100, 10_000))
++    })
++}
++
++pub(crate) fn sample() {
++    if !enabled() {
++        STATE.store(0, Relaxed);
++        return;
++    }
++    let prev = STATE.load(Relaxed);
++    let state = crate::cardmem::figures().map_or(0, |f| next(prev, f.used, f.target(), f.system));
++    STATE.store(state, Relaxed);
++    if level(prev) != level(state) || (prev == 12) != (state == 12) {
++        tracing::info!(level = level(state), state = state, "Sherex Smoother 2x");
++    }
++}
++
++/// The cadence of the empty-heap pass: the plain one at level 0, a quarter of
++/// it at the top.
++pub(crate) fn interval() -> u64 {
++    let base = base_ms();
++    if !enabled() {
++        return base;
++    }
++    match level(STATE.load(Relaxed)) {
++        4 => (base / 4).max(50),
++        3 => (base * 2 / 5).max(75),
++        2 => (base * 3 / 5).max(100),
++        1 => (base * 4 / 5).max(125),
++        _ => base,
++    }
++}
++
++pub(crate) fn hud(used: u64, budget: u64) -> (u8, bool) {
++    if !enabled() {
++        return (0, false);
++    }
++    let state = STATE.load(Relaxed);
++    (
++        level(state) * 25,
++        state == 12 && budget != 0 && used > budget,
++    )
++}
++
++/// A heap empty this long may go, shortened by the level: `crate::heaps`'
++/// five seconds become one at the top level, so a card at or over its target
++/// gets the room back in the second it needs it, not five later.
++pub(crate) fn spare_idle_ms(caller: u64) -> u64 {
++    if !enabled() {
++        return caller;
++    }
++    spare_idle_for(level(STATE.load(Relaxed)), caller)
++}
++
++fn spare_idle_for(level: u8, caller: u64) -> u64 {
++    match level {
++        4 => caller.min(1_000),
++        3 => caller.min(2_000),
++        _ => caller,
++    }
++}
++
++#[test]
++fn pressure_climbs_fast_and_gives_up_slowly() {
++    let budget = 6000 << 20;
++    // Over the budget: 0 -> 6 (75%) -> 8, the top level, in two samples.
++    let mut s = next(0, budget + 1, budget - 1, budget);
++    assert_eq!(s, 6);
++    assert_eq!(level(s), 3);
++    s = next(s, budget + 1, budget - 1, budget);
++    assert_eq!(s, 8);
++    assert_eq!(level(s), 4);
++    // And 12 (the "offlimit" mark) in four.
++    let mut s = 8;
++    for _ in 0..2 {
++        s = next(s, budget + 1, 0, budget);
++    }
++    assert_eq!(s, 12);
++    // Room back: one step a sample, the top level kept for four samples.
++    let mut s = 12;
++    let mut levels = Vec::new();
++    for _ in 0..12 {
++        s = next(s, 0, 0, budget);
++        levels.push(level(s));
++    }
++    assert_eq!(&levels[..4], &[4, 4, 4, 4]);
++    assert_eq!(&levels[4..6], &[3, 3]);
++    assert_eq!(levels[11], 0);
++}
++
++#[test]
++fn target_and_unknown_figures() {
++    let budget = 6000 << 20;
++    assert_eq!(next(12, 0, 0, 0), 0);
++    assert_eq!(next(0, 100 << 20, 500 << 20, budget), 0);
++    assert_eq!(
++        next(0, budget - (300 << 20), budget - (200 << 20), budget),
++        1
++    );
++    assert_eq!(
++        next(0, budget - (200 << 20), budget - (200 << 20), budget),
++        3
++    );
++    assert_eq!(next(0, budget - 1, 0, budget), 3);
++    assert_eq!(next(12, budget - 1, 0, budget), 11);
++    assert_eq!(next(8, budget - 1, 0, budget), 8);
++    assert_eq!(next(0, budget / 2, 0, budget), 0);
++    assert_eq!(preset(1800 << 20, budget, 8 << 30, true), 1800 << 20);
++    assert_eq!(preset(2800 << 20, budget, 8 << 30, false), 2800 << 20);
++    assert_eq!(preset(2800 << 20, 0, 8 << 30, true), 2800 << 20);
++    if enabled() {
++        assert_eq!(preset(2800 << 20, budget, 8 << 30, true), 2250 << 20);
++    }
++    // The squeeze shortens the empty-heap age as it climbs.
++    assert_eq!(spare_idle_for(4, 5_000), 1_000);
++    assert_eq!(spare_idle_for(3, 5_000), 2_000);
++    assert_eq!(spare_idle_for(2, 5_000), 5_000);
++    assert_eq!(spare_idle_for(4, 500), 500);
++}
+diff --git a/crates/larp-hle/src/settings.rs b/crates/larp-hle/src/settings.rs
+index 41cb1a1..3071a6c 100644
+--- a/crates/larp-hle/src/settings.rs
++++ b/crates/larp-hle/src/settings.rs
+@@ -1077,6 +1077,7 @@ unsafe fn settle_output(
+     first: bool,
+     run: &mut RunOutput,
+     patched: impl FnOnce() -> bool,
++    cap: (u32, u32),
+ ) {
+     // SAFETY: inside the block (the table), by the caller.
+     unsafe {
+@@ -1086,7 +1087,17 @@ unsafe fn settle_output(
+                 read(block, height_at, Kind::U32) as u32,
+             );
+             let (w, h) = run.size;
+-            if w != 0 && h != 0 && !larp_game::settings::title_lists(w, h) && !patched() {
++            // Sherex AMD: the title's own saved size came back as 4K on a
++            // 1080p screen whenever the file had no `resolution` key, so the
++            // output is capped here, before the back buffers are made.
++            let (cap_w, cap_h) = cap;
++            if let Some((cw, ch)) = capped_size(w, h, cap) {
++                println!(
++                    "ui layout      output {w}x{h} is above the {cap_w}x{cap_h} cap (LARP_MAX_OUTPUT): {cw}x{ch}"
++                );
++                run.size = (cw, ch);
++                run.fell_back = true;
++            } else if w != 0 && h != 0 && !larp_game::settings::title_lists(w, h) && !patched() {
+                 let (lw, lh) = listed_within(w, h);
+                 println!(
+                     "ui layout      output {w}x{h} is not one of the title's sizes and no any-resolution patches are in (see the uw: lines): {lw}x{lh}"
+@@ -1144,6 +1155,42 @@ fn listed_within(w: u32, h: u32) -> (u32, u32) {
+         .unwrap_or((1280, 720))
+ }
+ 
++/// The size `w` x `h` under the cap `cap` (`(0, 0)`: uncapped), if it has to
++/// come down: the largest of the title's own sizes inside the cap, never
++/// above it.
++fn capped_size(w: u32, h: u32, cap: (u32, u32)) -> Option<(u32, u32)> {
++    let (cap_w, cap_h) = cap;
++    (w != 0 && h != 0 && cap_w != 0 && cap_h != 0 && (w > cap_w || h > cap_h))
++        .then(|| listed_within(cap_w.min(w), cap_h.min(h)))
++}
++
++/// Sherex AMD: the largest output this run may make, so the title's own saved
++/// size cannot come back as 4K on a 1080p screen whenever the settings file
++/// has no `resolution` key (`LARP_MAX_OUTPUT`; `0`/`off` lifts the cap; unset:
++/// the size asked for in `LARP_RESOLUTION`, else 1920x1080).
++fn output_cap() -> (u32, u32) {
++    static CAP: std::sync::OnceLock<(u32, u32)> = std::sync::OnceLock::new();
++    *CAP.get_or_init(|| {
++        let parse = |text: &str| {
++            let (w, h) = text.trim().split_once(['x', 'X'])?;
++            let (w, h) = (w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?);
++            (w >= 320 && h >= 200).then_some((w, h))
++        };
++        if let Ok(asked) = std::env::var("LARP_MAX_OUTPUT") {
++            if matches!(asked.trim().to_ascii_lowercase().as_str(), "0" | "off" | "none" | "no") {
++                return (0, 0);
++            }
++            if let Some(size) = parse(&asked) {
++                return size;
++            }
++        }
++        match std::env::var("LARP_RESOLUTION").ok().as_deref().and_then(parse) {
++            Some(size) => size,
++            None => (1920, 1080),
++        }
++    })
++}
++
+ /// Retail b99f876b: the UI plane (the video settings' `uiOverlay` +0x638 and
+ /// `uiResolution` +0x63C, +0x640). With it on, the title makes a second set
+ /// of back buffers at that size, draws its interface into it and hands both
+@@ -1169,7 +1216,7 @@ unsafe fn ui_layout(block: *mut u8, first: bool) {
+     let mut guard = RUN_OUTPUT.lock().unwrap_or_else(|e| e.into_inner());
+     // SAFETY: inside the block (the table), by the caller.
+     unsafe {
+-        settle_output(block, (width_at, height_at), first, &mut guard, any_size);
++        settle_output(block, (width_at, height_at), first, &mut guard, any_size, output_cap());
+         let run = &guard.size;
+         if first {
+             println!(
+@@ -1922,7 +1969,7 @@ mod tests {
+             fell_back: false,
+         };
+         put(b, (2560, 1600));
+-        unsafe { settle_output(b, (width_at, height_at), true, &mut run, || false) };
++        unsafe { settle_output(b, (width_at, height_at), true, &mut run, || false, (0, 0)) };
+         assert_eq!(
+             (run.size, run.fell_back, size(b)),
+             ((2560, 1440), true, (2560, 1440))
+@@ -1931,7 +1978,7 @@ mod tests {
+         unsafe {
+             settle_output(b, (width_at, height_at), false, &mut run, || {
+                 panic!("asked once")
+-            })
++            }, (0, 0))
+         };
+         assert_eq!((run.size, size(b)), ((2560, 1440), (2560, 1440)));
+ 
+@@ -1941,7 +1988,7 @@ mod tests {
+             fell_back: false,
+         };
+         put(b, (2560, 1600));
+-        unsafe { settle_output(b, (width_at, height_at), true, &mut run, || true) };
++        unsafe { settle_output(b, (width_at, height_at), true, &mut run, || true, (0, 0)) };
+         assert_eq!(
+             (run.size, run.fell_back, size(b)),
+             ((2560, 1600), false, (2560, 1600))
+@@ -1956,7 +2003,7 @@ mod tests {
+         unsafe {
+             settle_output(b, (width_at, height_at), true, &mut run, || {
+                 panic!("not asked")
+-            })
++            }, (0, 0))
+         };
+         assert_eq!(
+             (run.size, run.fell_back, size(b)),
+@@ -1974,6 +2021,17 @@ mod tests {
+         assert_eq!(listed_within(800, 600), (1280, 720));
+     }
+ 
++    #[test]
++    fn the_output_never_goes_above_the_cap() {
++        assert_eq!(capped_size(3840, 2160, (1920, 1080)), Some((1920, 1080)));
++        assert_eq!(capped_size(3840, 2400, (1920, 1080)), Some((1920, 1080)));
++        assert_eq!(capped_size(3440, 1440, (1920, 1080)), Some((1920, 1080)));
++        assert_eq!(capped_size(1920, 1200, (1920, 1080)), Some((1920, 1080)));
++        assert_eq!(capped_size(1600, 900, (1920, 1080)), None);
++        assert_eq!(capped_size(2560, 1440, (2560, 1440)), None);
++        assert_eq!(capped_size(3840, 2160, (0, 0)), None);
++    }
++
+     #[test]
+     fn bom_is_not_part_of_a_section_or_the_first_key() {
+         use larp_game::settings::Page;

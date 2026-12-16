@@ -1,0 +1,3774 @@
+[
+ {
+  "en": "Play",
+  "pt": "Jogar"
+ },
+ {
+  "en": "Setup",
+  "pt": "Configuração"
+ },
+ {
+  "en": "PC Setup",
+  "pt": "Ajuste do PC"
+ },
+ {
+  "en": "Settings",
+  "pt": "Configurações"
+ },
+ {
+  "en": "Auto",
+  "pt": "Automático"
+ },
+ {
+  "en": "Borderless",
+  "pt": "Sem bordas"
+ },
+ {
+  "en": "Windowed",
+  "pt": "Janela"
+ },
+ {
+  "en": "Off",
+  "pt": "Desligado"
+ },
+ {
+  "en": "Native / DLAA (Experimental)",
+  "pt": "Nativo / DLAA (Experimental)"
+ },
+ {
+  "en": "Quality",
+  "pt": "Qualidade"
+ },
+ {
+  "en": "Balanced",
+  "pt": "Equilibrado"
+ },
+ {
+  "en": "Perf",
+  "pt": "Desempenho"
+ },
+ {
+  "en": "Ultra Quality (Experimental)",
+  "pt": "Ultra qualidade (Experimental)"
+ },
+ {
+  "en": "Ultra Perf",
+  "pt": "Ultra desempenho"
+ },
+ {
+  "en": "Low",
+  "pt": "Baixo"
+ },
+ {
+  "en": "Medium",
+  "pt": "Médio"
+ },
+ {
+  "en": "High",
+  "pt": "Alto"
+ },
+ {
+  "en": "Full",
+  "pt": "Completo"
+ },
+ {
+  "en": "Checking…",
+  "pt": "Verificando…"
+ },
+ {
+  "en": "Optional",
+  "pt": "Opcional"
+ },
+ {
+  "en": "No GPU reported",
+  "pt": "Nenhuma GPU informada"
+ },
+ {
+  "en": "Detecting…",
+  "pt": "Detectando…"
+ },
+ {
+  "en": "FSR Frame Generation supports 2× only.",
+  "pt": "A geração de quadros FSR só suporta 2×."
+ },
+ {
+  "en": "Intel XeSS Frame Generation runs at 2× on NVIDIA/AMD GPUs (3×/4× require Intel Arc).",
+  "pt": "A geração de quadros Intel XeSS roda em 2× em GPUs NVIDIA/AMD (3×/4× exigem Intel Arc)."
+ },
+ {
+  "en": "Missing",
+  "pt": "Ausente"
+ },
+ {
+  "en": "Only when Upscaler is enabled.",
+  "pt": "Só quando o upscaler está ativado."
+ },
+ {
+  "en": "Only when Upscaler is set to DLSS or Auto.",
+  "pt": "Só quando o upscaler está em DLSS ou Automático."
+ },
+ {
+  "en": "Only when Upscaler is set to DLSS or Auto (FSR/XeSS handle sharpening).",
+  "pt": "Só quando o upscaler está em DLSS ou Automático (FSR/XeSS cuidam da nitidez)."
+ },
+ {
+  "en": "Turn on Upscaler Sharpening above to choose RCAS or CAS.",
+  "pt": "Ative a Nitidez do upscaler acima para escolher RCAS ou CAS."
+ },
+ {
+  "en": "Turn on Frame Generation above to choose DLSS, FSR, or XeSS.",
+  "pt": "Ative a Geração de quadros acima para escolher DLSS, FSR ou XeSS."
+ },
+ {
+  "en": "Turn on Frame Generation above to use MFG-Unlocker.",
+  "pt": "Ative a Geração de quadros acima para usar o MFG-Unlocker."
+ },
+ {
+  "en": "Only used with DLSS Frame Generation.",
+  "pt": "Usado só com a Geração de quadros DLSS."
+ },
+ {
+  "en": "Open PC Setup",
+  "pt": "Abrir Ajuste do PC"
+ },
+ {
+  "en": "Set Pagefile to System Managed",
+  "pt": "Definir paginação como Gerenciada pelo sistema"
+ },
+ {
+  "en": "Open Logs Folder",
+  "pt": "Abrir pasta de logs"
+ },
+ {
+  "en": "Crash Report",
+  "pt": "Relatório de crash"
+ },
+ {
+  "en": "Open Crash Report",
+  "pt": "Abrir relatório de crash"
+ },
+ {
+  "en": "Free up 20+ GB on your Windows drive (or add a pagefile on another SSD) and close browsers/heavy apps.",
+  "pt": "Libere 20+ GB no disco do Windows (ou adicione um arquivo de paginação em outro SSD) e feche navegadores/apps pesados."
+ },
+ {
+  "en": "lower Texture Detail (-1 or -2)",
+  "pt": "reduza o Detalhe de texturas (-1 ou -2)"
+ },
+ {
+  "en": "try Frame Generation Off",
+  "pt": "tente desligar a Geração de quadros"
+ },
+ {
+  "en": "lower Upscaler Mode to Balanced or Performance",
+  "pt": "reduza o Modo do upscaler para Equilibrado ou Desempenho"
+ },
+ {
+  "en": "try Series S profile to cut VRAM usage",
+  "pt": "tente o perfil Series S para reduzir o uso de VRAM"
+ },
+ {
+  "en": "close browsers and overlays (Discord, GeForce Experience, RivaTuner)",
+  "pt": "feche navegadores e overlays (Discord, GeForce Experience, RivaTuner)"
+ },
+ {
+  "en": "Open Graphics Settings",
+  "pt": "Abrir configurações gráficas"
+ },
+ {
+  "en": "Changes save automatically",
+  "pt": "As alterações são salvas automaticamente"
+ },
+ {
+  "en": "Configure Data Directory in Settings → Game & Paths to save settings.ini.",
+  "pt": "Defina a Pasta de dados em Configurações → Jogo e caminhos para salvar o settings.ini."
+ },
+ {
+  "en": "PC <b>Setup</b>",
+  "pt": "Ajuste do <b>PC</b>"
+ },
+ {
+  "en": "Playing <b>GTA VI</b>",
+  "pt": "Jogando <b>GTA VI</b>"
+ },
+ {
+  "en": "Preparing <b>shaders</b>",
+  "pt": "Preparando <b>shaders</b>"
+ },
+ {
+  "en": "Set up <b>Sherex</b>",
+  "pt": "Configure o <b>Sherex</b>"
+ },
+ {
+  "en": "Ready to <b>play</b>",
+  "pt": "Pronto para <b>jogar</b>"
+ },
+ {
+  "en": "Two steps: point Sherex at the game and at vodka.exe. Everything else is set up for you.",
+  "pt": "Dois passos: indique ao Sherex o jogo e o vodka.exe. O resto é configurado para você."
+ },
+ {
+  "en": "Checks your PC for the usual causes of crashes and low FPS, and fixes them in one click.",
+  "pt": "Procura no seu PC as causas comuns de crashes e FPS baixo, e corrige tudo com um clique."
+ },
+ {
+  "en": "Synced with settings.ini and the launcher config. Changes save automatically and apply the next time the game starts.",
+  "pt": "Sincronizado com o settings.ini e a config do launcher. As alterações são salvas sozinhas e valem na próxima vez que o jogo abrir."
+ },
+ {
+  "en": "Verified",
+  "pt": "Verificado"
+ },
+ {
+  "en": "Signed runtimes & MFG-Unlocker",
+  "pt": "Runtimes assinados e MFG-Unlocker"
+ },
+ {
+  "en": "NV Profile…",
+  "pt": "Perfil NV…"
+ },
+ {
+  "en": "Installing runtimes…",
+  "pt": "Instalando runtimes…"
+ },
+ {
+  "en": "Stopping…",
+  "pt": "Parando…"
+ },
+ {
+  "en": "Starting…",
+  "pt": "Iniciando…"
+ },
+ {
+  "en": "Updating…",
+  "pt": "Atualizando…"
+ },
+ {
+  "en": "Installing…",
+  "pt": "Instalando…"
+ },
+ {
+  "en": "Last run failed",
+  "pt": "A última execução falhou"
+ },
+ {
+  "en": "Ready to play",
+  "pt": "Pronto para jogar"
+ },
+ {
+  "en": "Setup required",
+  "pt": "Configuração necessária"
+ },
+ {
+  "en": "Canceling…",
+  "pt": "Cancelando…"
+ },
+ {
+  "en": "Stop",
+  "pt": "Parar"
+ },
+ {
+  "en": "Cancel",
+  "pt": "Cancelar"
+ },
+ {
+  "en": "Finish setup on the Play page first",
+  "pt": "Conclua a configuração na página Jogar primeiro"
+ },
+ {
+  "en": "Auto (0.2)",
+  "pt": "Automático (0.2)"
+ },
+ {
+  "en": "Auto (2.40)",
+  "pt": "Automático (2.40)"
+ },
+ {
+  "en": "Auto (Desktop)",
+  "pt": "Automático (Área de trabalho)"
+ },
+ {
+  "en": "Upscaler Mode (Native is Series X only)",
+  "pt": "Modo do upscaler (Nativo só no Series X)"
+ },
+ {
+  "en": "Scanning game shader archives (~1–2 min on first pass)…",
+  "pt": "Analisando os arquivos de shaders do jogo (~1–2 min na primeira vez)…"
+ },
+ {
+  "en": "Folder containing game_scarlett_master.exe",
+  "pt": "Pasta que contém o game_scarlett_master.exe"
+ },
+ {
+  "en": "Change",
+  "pt": "Alterar"
+ },
+ {
+  "en": "Choose Folder",
+  "pt": "Escolher pasta"
+ },
+ {
+  "en": "Found automatically when placed beside the launcher",
+  "pt": "Encontrado automaticamente se estiver ao lado do launcher"
+ },
+ {
+  "en": "Browse",
+  "pt": "Procurar"
+ },
+ {
+  "en": "Active · DLSS Frame Gen unlocked for RTX 20/30/40",
+  "pt": "Ativo · Geração de quadros DLSS liberada nas RTX 20/30/40"
+ },
+ {
+  "en": "Ready · unlocks DLSS Frame Gen (2×–4×) on RTX 20/30/40",
+  "pt": "Pronto · libera a Geração de quadros DLSS (2×–4×) nas RTX 20/30/40"
+ },
+ {
+  "en": "Installed but turned off",
+  "pt": "Instalado, mas desligado"
+ },
+ {
+  "en": "Console profile",
+  "pt": "Perfil de console"
+ },
+ {
+  "en": "Which Xbox the game runs as. Series S asks less of the GPU.",
+  "pt": "Qual Xbox o jogo simula. O Series S exige menos da GPU."
+ },
+ {
+  "en": "Resolution",
+  "pt": "Resolução"
+ },
+ {
+  "en": "Size of the game window.",
+  "pt": "Tamanho da janela do jogo."
+ },
+ {
+  "en": "Draws at a lower resolution and upscales the picture.",
+  "pt": "Renderiza em resolução menor e amplia a imagem."
+ },
+ {
+  "en": "Frame generation",
+  "pt": "Geração de quadros"
+ },
+ {
+  "en": "Intel XeSS runs at 2× on NVIDIA/AMD (3×/4× require Intel Arc).",
+  "pt": "O Intel XeSS roda em 2× em NVIDIA/AMD (3×/4× exigem Intel Arc)."
+ },
+ {
+  "en": "AMD FSR inserts 1 generated frame (2×) on any GPU.",
+  "pt": "O AMD FSR insere 1 quadro gerado (2×) em qualquer GPU."
+ },
+ {
+  "en": "Inserts generated frames between rendered ones.",
+  "pt": "Insere quadros gerados entre os renderizados."
+ },
+ {
+  "en": "FPS cap",
+  "pt": "Limite de FPS"
+ },
+ {
+  "en": "Highest frame rate the game runs at.",
+  "pt": "Taxa de quadros máxima do jogo."
+ },
+ {
+  "en": "Not set",
+  "pt": "Não definido"
+ },
+ {
+  "en": "Checking runtimes…",
+  "pt": "Verificando runtimes…"
+ },
+ {
+  "en": "MFG-Unlocker v1.7.3 verified — unlocks native DLSS Frame Gen (2×–4×) on RTX 20/30/40.",
+  "pt": "MFG-Unlocker v1.7.3 verificado — libera a Geração de quadros DLSS nativa (2×–4×) nas RTX 20/30/40."
+ },
+ {
+  "en": "Requires NVIDIA Streamline + MFG-Unlocker runtimes to unlock DLSS Frame Gen on RTX 20/30/40.",
+  "pt": "Requer os runtimes NVIDIA Streamline + MFG-Unlocker para liberar a Geração de quadros DLSS nas RTX 20/30/40."
+ },
+ {
+  "en": "DLSS INT8 Accelerator",
+  "pt": "Acelerador DLSS INT8"
+ },
+ {
+  "en": "Wheel ↑",
+  "pt": "Roda ↑"
+ },
+ {
+  "en": "Wheel ↓",
+  "pt": "Roda ↓"
+ },
+ {
+  "en": "Reloaded bindings.ini from disk.",
+  "pt": "bindings.ini recarregado do disco."
+ },
+ {
+  "en": "Saved",
+  "pt": "Salvo"
+ },
+ {
+  "en": "Keybind saved",
+  "pt": "Atalho salvo"
+ },
+ {
+  "en": "Could not load bindings.ini.",
+  "pt": "Não foi possível carregar o bindings.ini."
+ },
+ {
+  "en": "+ Add",
+  "pt": "+ Adicionar"
+ },
+ {
+  "en": "+ Bind",
+  "pt": "+ Atribuir"
+ },
+ {
+  "en": "(will be created on edit)",
+  "pt": "(será criado ao editar)"
+ },
+ {
+  "en": "Downloading",
+  "pt": "Baixando"
+ },
+ {
+  "en": "Installed",
+  "pt": "Instalado"
+ },
+ {
+  "en": "Repair",
+  "pt": "Reparar"
+ },
+ {
+  "en": "Install",
+  "pt": "Instalar"
+ },
+ {
+  "en": "Verifying local runtime SHA-256 digests…",
+  "pt": "Verificando os hashes SHA-256 dos runtimes locais…"
+ },
+ {
+  "en": "Configure vodka.exe first to inspect runtimes.",
+  "pt": "Configure o vodka.exe primeiro para inspecionar os runtimes."
+ },
+ {
+  "en": "Not configured",
+  "pt": "Não configurado"
+ },
+ {
+  "en": "Configure vodka.exe to set runtime directory",
+  "pt": "Configure o vodka.exe para definir a pasta de runtimes"
+ },
+ {
+  "en": "All Runtimes Verified",
+  "pt": "Todos os runtimes verificados"
+ },
+ {
+  "en": "Reset Overrides",
+  "pt": "Restaurar substituições"
+ },
+ {
+  "en": "Reset Default",
+  "pt": "Restaurar padrão"
+ },
+ {
+  "en": "Active",
+  "pt": "Ativo"
+ },
+ {
+  "en": "Ready",
+  "pt": "Pronto"
+ },
+ {
+  "en": "Invalid path",
+  "pt": "Caminho inválido"
+ },
+ {
+  "en": "Reloaded settings.ini from disk.",
+  "pt": "settings.ini recarregado do disco."
+ },
+ {
+  "en": "Custom MFG DLL",
+  "pt": "DLL MFG personalizada"
+ },
+ {
+  "en": "Select",
+  "pt": "Selecionar"
+ },
+ {
+  "en": "MFG-Unlocker DLL",
+  "pt": "DLL do MFG-Unlocker"
+ },
+ {
+  "en": "estimating time…",
+  "pt": "calculando o tempo…"
+ },
+ {
+  "en": "You can play anyway: the game fills in what's missing, with some stutter.",
+  "pt": "Dá para jogar assim mesmo: o jogo faz o que faltar, com algumas travadas."
+ },
+ {
+  "en": "<button type=\"button\" class=\"btn primary\" data-prep=\"play\">Play anyway</button>",
+  "pt": "<button type=\"button\" class=\"btn primary\" data-prep=\"play\">Jogar assim mesmo</button>"
+ },
+ {
+  "en": "Translating the game's shaders",
+  "pt": "Traduzindo os shaders do jogo"
+ },
+ {
+  "en": "Looking for the game's shaders",
+  "pt": "Procurando os shaders do jogo"
+ },
+ {
+  "en": "reading game files…",
+  "pt": "lendo os arquivos do jogo…"
+ },
+ {
+  "en": "Opening the game…",
+  "pt": "Abrindo o jogo…"
+ },
+ {
+  "en": "The game opens when this finishes.",
+  "pt": "O jogo abre quando terminar."
+ },
+ {
+  "en": "Canceling opens the game now: it fills in what's missing on its own, with some stutter.<br>The next Play picks up where it left off.",
+  "pt": "Cancelar abre o jogo agora: ele faz o que faltar sozinho, com algumas travadas.<br>O próximo Play continua de onde parou."
+ },
+ {
+  "en": "Shader preparation failed.",
+  "pt": "A preparação dos shaders falhou."
+ },
+ {
+  "en": "Installed and verified DLSS Frame Gen + MFG-Unlocker runtimes.",
+  "pt": "Runtimes de Geração de quadros DLSS + MFG-Unlocker instalados e verificados."
+ },
+ {
+  "en": "Import runtime files",
+  "pt": "Importar arquivos de runtime"
+ },
+ {
+  "en": "Runtime files",
+  "pt": "Arquivos de runtime"
+ },
+ {
+  "en": "Preparing…",
+  "pt": "Preparando…"
+ },
+ {
+  "en": "Verified and imported runtime files.",
+  "pt": "Arquivos de runtime verificados e importados."
+ },
+ {
+  "en": "Runtime installation complete.",
+  "pt": "Instalação dos runtimes concluída."
+ },
+ {
+  "en": "Default",
+  "pt": "Padrão"
+ },
+ {
+  "en": "MFG-Unlocker: On",
+  "pt": "MFG-Unlocker: Ligado"
+ },
+ {
+  "en": "DLSS Quality + DLSS FG 2× + Reflex",
+  "pt": "DLSS Qualidade + DLSS FG 2× + Reflex"
+ },
+ {
+  "en": "FSR Quality + FSR FG 2×",
+  "pt": "FSR Qualidade + FSR FG 2×"
+ },
+ {
+  "en": "Keybinds reset",
+  "pt": "Atalhos restaurados"
+ },
+ {
+  "en": "Graphics",
+  "pt": "Gráficos"
+ },
+ {
+  "en": "Upscaling & Frame Gen",
+  "pt": "Upscaling e geração de quadros"
+ },
+ {
+  "en": "Advanced",
+  "pt": "Avançado"
+ },
+ {
+  "en": "Texture Detail",
+  "pt": "Detalhe de texturas"
+ },
+ {
+  "en": "Recommended settings",
+  "pt": "Configurações recomendadas"
+ },
+ {
+  "en": "Recommended settings applied.",
+  "pt": "Configurações recomendadas aplicadas."
+ },
+ {
+  "en": "Recommended fixes applied. Restart Windows so the pagefile / GPU scheduling changes take effect.",
+  "pt": "Correções recomendadas aplicadas. Reinicie o Windows para as mudanças de paginação / agendamento da GPU valerem."
+ },
+ {
+  "en": "Recommended fixes applied.",
+  "pt": "Correções recomendadas aplicadas."
+ },
+ {
+  "en": "Fix needed",
+  "pt": "Correção necessária"
+ },
+ {
+  "en": "Recommended",
+  "pt": "Recomendado"
+ },
+ {
+  "en": "Applying…",
+  "pt": "Aplicando…"
+ },
+ {
+  "en": "Looking for LarpCity saves…",
+  "pt": "Procurando saves do LarpCity…"
+ },
+ {
+  "en": "No LarpCity saves found automatically. Pick the LarpCity folder (the one with larp.exe or its data folder).",
+  "pt": "Nenhum save do LarpCity encontrado automaticamente. Escolha a pasta do LarpCity (a que tem o larp.exe ou a pasta data)."
+ },
+ {
+  "en": "Checking your PC…",
+  "pt": "Verificando seu PC…"
+ },
+ {
+  "en": "Press Recheck to check your PC.",
+  "pt": "Clique em Reverificar para verificar seu PC."
+ },
+ {
+  "en": "All good",
+  "pt": "Tudo certo"
+ },
+ {
+  "en": "Not checked",
+  "pt": "Não verificado"
+ },
+ {
+  "en": "Some fixes ask for administrator approval once.",
+  "pt": "Algumas correções pedem aprovação de administrador uma vez."
+ },
+ {
+  "en": "Nothing to fix",
+  "pt": "Nada a corrigir"
+ },
+ {
+  "en": "Copied runtime directory path.",
+  "pt": "Caminho da pasta de runtimes copiado."
+ },
+ {
+  "en": "Select your LarpCity folder",
+  "pt": "Selecione sua pasta do LarpCity"
+ },
+ {
+  "en": "No saves found in that folder (looked for data\\\\7952987A\\\\saves).",
+  "pt": "Nenhum save encontrado nessa pasta (procurei em data\\\\7952987A\\\\saves)."
+ },
+ {
+  "en": "Searching…",
+  "pt": "Procurando…"
+ },
+ {
+  "en": "Check for update",
+  "pt": "Procurar atualização"
+ },
+ {
+  "en": "Preparing update…",
+  "pt": "Preparando atualização…"
+ },
+ {
+  "en": "Close the game before updating.",
+  "pt": "Feche o jogo antes de atualizar."
+ },
+ {
+  "en": "Wait for runtime installation to finish before updating.",
+  "pt": "Aguarde a instalação dos runtimes terminar antes de atualizar."
+ },
+ {
+  "en": "Starting update…",
+  "pt": "Iniciando atualização…"
+ },
+ {
+  "en": "Keybind removed",
+  "pt": "Atalho removido"
+ },
+ {
+  "en": "Sprint mode saved",
+  "pt": "Modo de corrida salvo"
+ },
+ {
+  "en": "Button prompts saved",
+  "pt": "Indicações de botões salvas"
+ },
+ {
+  "en": "Vehicle auto-center saved",
+  "pt": "Centralização automática do veículo salva"
+ },
+ {
+  "en": "Sensitivity saved",
+  "pt": "Sensibilidade salva"
+ },
+ {
+  "en": "Restore window",
+  "pt": "Restaurar janela"
+ },
+ {
+  "en": "Maximize window",
+  "pt": "Maximizar janela"
+ },
+ {
+  "en": "Restore",
+  "pt": "Restaurar"
+ },
+ {
+  "en": "Maximize",
+  "pt": "Maximizar"
+ },
+ {
+  "en": "Auto-update on",
+  "pt": "Atualização automática ligada"
+ },
+ {
+  "en": "Auto-update off",
+  "pt": "Atualização automática desligada"
+ },
+ {
+  "en": "Dismiss notice",
+  "pt": "Dispensar aviso"
+ },
+ {
+  "en": "First-time setup",
+  "pt": "Configuração inicial"
+ },
+ {
+  "en": "Toggle built-in MFG-Unlocker",
+  "pt": "Ligar/desligar o MFG-Unlocker integrado"
+ },
+ {
+  "en": "Live game stats",
+  "pt": "Estatísticas do jogo ao vivo"
+ },
+ {
+  "en": "Shader preparation",
+  "pt": "Preparação de shaders"
+ },
+ {
+  "en": "Shader preparation progress",
+  "pt": "Progresso da preparação de shaders"
+ },
+ {
+  "en": "Quick graphics settings",
+  "pt": "Configurações gráficas rápidas"
+ },
+ {
+  "en": "Modified from default",
+  "pt": "Alterado do padrão"
+ },
+ {
+  "en": "Auto · uses built-in mfg/MFGUnlocker.dll",
+  "pt": "Automático · usa o mfg/MFGUnlocker.dll integrado"
+ },
+ {
+  "en": "Clear override",
+  "pt": "Limpar substituição"
+ },
+ {
+  "en": "Bind Escape key",
+  "pt": "Atribuir tecla Escape"
+ },
+ {
+  "en": "Reload bindings.ini from disk",
+  "pt": "Recarregar bindings.ini do disco"
+ },
+ {
+  "en": "Button Prompts",
+  "pt": "Indicações de botões"
+ },
+ {
+  "en": "Vehicle Camera Auto-Center",
+  "pt": "Centralização automática da câmera do veículo"
+ },
+ {
+  "en": "Sprint Mode",
+  "pt": "Modo de corrida"
+ },
+ {
+  "en": "Filter advanced & engine settings…",
+  "pt": "Filtrar configurações avançadas & do motor…"
+ },
+ {
+  "en": "Filter advanced settings",
+  "pt": "Filtrar configurações avançadas"
+ },
+ {
+  "en": "Clear search",
+  "pt": "Limpar busca"
+ },
+ {
+  "en": "Reload settings.ini from disk",
+  "pt": "Recarregar settings.ini do disco"
+ },
+ {
+  "en": "Settings categories",
+  "pt": "Categorias de configurações"
+ },
+ {
+  "en": "Import local verified files",
+  "pt": "Importar arquivos locais verificados"
+ },
+ {
+  "en": "Copy runtime folder path",
+  "pt": "Copiar caminho da pasta de runtimes"
+ },
+ {
+  "en": "Runtime packages",
+  "pt": "Pacotes de runtime"
+ },
+ {
+  "en": "Console output filter",
+  "pt": "Filtro da saída do console"
+ },
+ {
+  "en": "Process output",
+  "pt": "Saída do processo"
+ },
+ {
+  "en": "Preparing shaders",
+  "pt": "Preparando shaders"
+ },
+ {
+  "en": "Cancel and play",
+  "pt": "Cancelar e jogar"
+ },
+ {
+  "en": "LarpCity saves",
+  "pt": "Saves do LarpCity"
+ },
+ {
+  "en": "PC checks",
+  "pt": "Verificações do PC"
+ },
+ {
+  "en": "Interface size",
+  "pt": "Tamanho da interface"
+ },
+ {
+  "en": "Window controls",
+  "pt": "Controles da janela"
+ },
+ {
+  "en": "Minimize",
+  "pt": "Minimizar"
+ },
+ {
+  "en": "Minimize window",
+  "pt": "Minimizar janela"
+ },
+ {
+  "en": "Close",
+  "pt": "Fechar"
+ },
+ {
+  "en": "Close window",
+  "pt": "Fechar janela"
+ },
+ {
+  "en": "Launcher navigation",
+  "pt": "Navegação do launcher"
+ },
+ {
+  "en": "Primary views",
+  "pt": "Telas principais"
+ },
+ {
+  "en": "Join the VODKA server on Fluxer",
+  "pt": "Entre no servidor VODKA no Fluxer"
+ },
+ {
+  "en": "Downloads new Sherex AMD versions from GitHub and installs them on its own (your settings, saves and cache are kept). Off: only notifies.",
+  "pt": "Baixa do GitHub e instala sozinho as versões novas do Sherex AMD (suas configurações, saves e cache ficam). Desligado: só avisa."
+ },
+ {
+  "en": "VODKA update",
+  "pt": "Atualização do VODKA"
+ },
+ {
+  "en": "Show details",
+  "pt": "Mostrar detalhes"
+ },
+ {
+  "en": "Translate and cache the game's shaders ahead of play",
+  "pt": "Traduz e guarda em cache os shaders do jogo antes de jogar"
+ },
+ {
+  "en": "Palette Studio",
+  "pt": "Estúdio de paletas"
+ },
+ {
+  "en": "Close Palette Studio",
+  "pt": "Fechar Estúdio de paletas"
+ },
+ {
+  "en": "Apply missing fixes (",
+  "pt": "Aplicar correções pendentes ("
+ },
+ {
+  "en": "Windows ran out of virtual memory / pagefile (os error 1455):",
+  "pt": "O Windows ficou sem memória virtual / arquivo de paginação (os error 1455):"
+ },
+ {
+  "en": "Click below to set your pagefile to System Managed, then restart Windows.",
+  "pt": "Clique abaixo para definir a paginação como Gerenciada pelo sistema e reinicie o Windows."
+ },
+ {
+  "en": "Windows ran out of virtual memory / pagefile (os error 1455): Commit limit was exhausted.",
+  "pt": "O Windows ficou sem memória virtual / arquivo de paginação (os error 1455): o limite de confirmação se esgotou."
+ },
+ {
+  "en": "Out of VRAM / memory (",
+  "pt": "Sem VRAM / memória ("
+ },
+ {
+  "en": "GPU Driver Reset / Device Removed (",
+  "pt": "Reset do driver da GPU / Dispositivo removido ("
+ },
+ {
+  "en": "not applied yet (",
+  "pt": "ainda não aplicadas ("
+ },
+ {
+  "en": "). Apply them below and try again.",
+  "pt": "). Aplique-as abaixo e tente de novo."
+ },
+ {
+  "en": "in PC Setup",
+  "pt": "no Ajuste do PC"
+ },
+ {
+  "en": "To reduce GPU memory pressure:",
+  "pt": "Para reduzir o uso de memória da GPU:"
+ },
+ {
+  "en": ": your PC Setup checks already pass.",
+  "pt": ": as verificações do Ajuste do PC já passam."
+ },
+ {
+  "en": "If it keeps happening, share your logs from Open Logs Folder.",
+  "pt": "Se continuar, compartilhe seus logs via Abrir pasta de logs."
+ },
+ {
+  "en": "Saving…",
+  "pt": "Salvando…"
+ },
+ {
+  "en": "Saved ·",
+  "pt": "Salvo ·"
+ },
+ {
+  "en": "· Quick settings save automatically and apply when the game starts.",
+  "pt": "· As configurações rápidas são salvas sozinhas e valem quando o jogo abre."
+ },
+ {
+  "en": "verified · SHA-256",
+  "pt": "verificado · SHA-256"
+ },
+ {
+  "en": "Running",
+  "pt": "Em execução"
+ },
+ {
+  "en": "Installing ·",
+  "pt": "Instalando ·"
+ },
+ {
+  "en": "(Custom)",
+  "pt": "(Personalizado)"
+ },
+ {
+  "en": "Running ·",
+  "pt": "Em execução ·"
+ },
+ {
+  "en": "Translating shaders ·",
+  "pt": "Traduzindo shaders ·"
+ },
+ {
+  "en": "Data directory:",
+  "pt": "Pasta de dados:"
+ },
+ {
+  "en": "Cache directory:",
+  "pt": "Pasta de cache:"
+ },
+ {
+  "en": "Choose your game folder",
+  "pt": "Escolha a pasta do jogo"
+ },
+ {
+  "en": "Locate vodka.exe",
+  "pt": "Localize o vodka.exe"
+ },
+ {
+  "en": "Unlock Native DLSS Frame Generation",
+  "pt": "Liberar a Geração de quadros DLSS nativa"
+ },
+ {
+  "en": "Install Streamline + built-in MFG-Unlocker (RTX 20/30/40) — much cleaner than FSR FG.",
+  "pt": "Instale o Streamline + MFG-Unlocker integrado (RTX 20/30/40) — bem mais limpo que o FSR FG."
+ },
+ {
+  "en": "Install & Unlock",
+  "pt": "Instalar & liberar"
+ },
+ {
+  "en": "Intel XeSS 3.0.2 Runtime Required",
+  "pt": "Runtime Intel XeSS 3.0.2 necessário"
+ },
+ {
+  "en": "Download verified Intel XeSS SR + Frame Gen + XeLL DLLs in one click.",
+  "pt": "Baixe as DLLs verificadas do Intel XeSS SR + Frame Gen + XeLL com um clique."
+ },
+ {
+  "en": "Install XeSS",
+  "pt": "Instalar XeSS"
+ },
+ {
+  "en": "Frame rate",
+  "pt": "Taxa de quadros"
+ },
+ {
+  "en": "Frame time",
+  "pt": "Tempo de quadro"
+ },
+ {
+  "en": "Session",
+  "pt": "Sessão"
+ },
+ {
+  "en": "Translated",
+  "pt": "Traduzidos"
+ },
+ {
+  "en": "Cached",
+  "pt": "Em cache"
+ },
+ {
+  "en": "Elapsed",
+  "pt": "Decorrido"
+ },
+ {
+  "en": "Quick settings",
+  "pt": "Configurações rápidas"
+ },
+ {
+  "en": "All settings",
+  "pt": "Todas as configurações"
+ },
+ {
+  "en": "Auto (",
+  "pt": "Automático ("
+ },
+ {
+  "en": "Clear",
+  "pt": "Limpar"
+ },
+ {
+  "en": "Recommended Setup:",
+  "pt": "Configuração recomendada:"
+ },
+ {
+  "en": "Enable",
+  "pt": "Ativar"
+ },
+ {
+  "en": "FSR Quality",
+  "pt": "FSR Qualidade"
+ },
+ {
+  "en": "FSR 2× Frame Generation",
+  "pt": "Geração de quadros FSR 2×"
+ },
+ {
+  "en": "for smooth 60+ FPS on AMD and Intel GPUs.",
+  "pt": "para 60+ FPS fluidos em GPUs AMD e Intel."
+ },
+ {
+  "en": "Apply FSR 2× Setup",
+  "pt": "Aplicar configuração FSR 2×"
+ },
+ {
+  "en": "Native DLSS Frame Gen (RTX 20/30/40/50):",
+  "pt": "Geração de quadros DLSS nativa (RTX 20/30/40/50):"
+ },
+ {
+  "en": "unlocks NVIDIA Streamline DLSS Frame Generation (2×–4×) + Reflex with far cleaner image quality than FSR Frame Gen.",
+  "pt": "libera a Geração de quadros DLSS do NVIDIA Streamline (2×–4×) + Reflex com imagem bem mais limpa que a do FSR Frame Gen."
+ },
+ {
+  "en": "Apply Best RTX Setup",
+  "pt": "Aplicar melhor configuração RTX"
+ },
+ {
+  "en": "Install the",
+  "pt": "Instale o runtime"
+ },
+ {
+  "en": "runtime to use this setting.",
+  "pt": "para usar esta configuração."
+ },
+ {
+  "en": "No advanced settings match “",
+  "pt": "Nenhuma configuração avançada corresponde a “"
+ },
+ {
+  "en": "under a minute",
+  "pt": "menos de um minuto"
+ },
+ {
+  "en": "On",
+  "pt": "Ligado"
+ },
+ {
+  "en": "Apply all recommended (",
+  "pt": "Aplicar todas as recomendadas ("
+ },
+ {
+  "en": "Game Folder",
+  "pt": "Pasta do jogo"
+ },
+ {
+  "en": "Game",
+  "pt": "Jogo"
+ },
+ {
+  "en": "VODKA Core (vodka.exe)",
+  "pt": "Núcleo VODKA (vodka.exe)"
+ },
+ {
+  "en": "Path to vodka.exe",
+  "pt": "Caminho do vodka.exe"
+ },
+ {
+  "en": "Data Directory",
+  "pt": "Pasta de dados"
+ },
+ {
+  "en": "Data",
+  "pt": "Dados"
+ },
+ {
+  "en": "Saves and settings.ini",
+  "pt": "Saves e settings.ini"
+ },
+ {
+  "en": "Shader Cache Directory",
+  "pt": "Pasta do cache de shaders"
+ },
+ {
+  "en": "Compiled shaders and pipeline cache",
+  "pt": "Shaders compilados e cache de pipelines"
+ },
+ {
+  "en": "Mouse & Keyboard Bindings",
+  "pt": "Atalhos de mouse e teclado"
+ },
+ {
+  "en": "Bindings",
+  "pt": "Atalhos"
+ },
+ {
+  "en": "Optional custom bindings.ini file",
+  "pt": "Arquivo bindings.ini personalizado (opcional)"
+ },
+ {
+  "en": "Shader Replacements Folder",
+  "pt": "Pasta de substituição de shaders"
+ },
+ {
+  "en": "Leave blank to use bundled shader-replace/",
+  "pt": "Deixe em branco para usar o shader-replace/ incluído"
+ },
+ {
+  "en": "Console Profile",
+  "pt": "Perfil do console"
+ },
+ {
+  "en": "Built-in MFG-Unlocker",
+  "pt": "MFG-Unlocker integrado"
+ },
+ {
+  "en": "Automatically unlocks native Streamline DLSS Frame Generation (2×–4×) on GeForce RTX 20/30/40 GPUs.",
+  "pt": "Desbloqueia automaticamente o DLSS Frame Generation nativo do Streamline (2×–4×) em GPUs GeForce RTX 20/30/40."
+ },
+ {
+  "en": "Performance Overlay",
+  "pt": "Overlay de desempenho"
+ },
+ {
+  "en": "Shows frame time, FPS, and VRAM usage on screen (toggle anytime with F9).",
+  "pt": "Mostra tempo de quadro, FPS e uso de VRAM na tela (alterne a qualquer momento com F9)."
+ },
+ {
+  "en": "DualSense Adaptive Triggers",
+  "pt": "Gatilhos adaptáveis do DualSense"
+ },
+ {
+  "en": "Trigger Strength",
+  "pt": "Força do gatilho"
+ },
+ {
+  "en": "How stiff the adaptive triggers feel.",
+  "pt": "O quão duros os gatilhos adaptáveis ficam."
+ },
+ {
+  "en": "Strong (PS5)",
+  "pt": "Forte (PS5)"
+ },
+ {
+  "en": "Weak",
+  "pt": "Fraco"
+ },
+ {
+  "en": "Light Bar",
+  "pt": "Barra de luz"
+ },
+ {
+  "en": "Dynamic follows the game (police lights flash red and blue, as on PS5).",
+  "pt": "Dinâmico segue o jogo (luzes da polícia piscam em vermelho e azul, como no PS5)."
+ },
+ {
+  "en": "Dynamic (game)",
+  "pt": "Dinâmico (jogo)"
+ },
+ {
+  "en": "Blue",
+  "pt": "Azul"
+ },
+ {
+  "en": "Red",
+  "pt": "Vermelho"
+ },
+ {
+  "en": "Amber",
+  "pt": "Âmbar"
+ },
+ {
+  "en": "White",
+  "pt": "Branco"
+ },
+ {
+  "en": "DualSense Haptics (USB)",
+  "pt": "Hápticos do DualSense (USB)"
+ },
+ {
+  "en": "Loads the bundled VI-Ultrawide mod by outcome: renders at your monitor\\'s own resolution (21:9, 32:9) with the HUD and menus fitted to it. Options in ultrawide\\\\uw-options.ini.",
+  "pt": "Carrega o mod VI-Ultrawide incluído, de outcome: renderiza na resolução do seu monitor (21:9, 32:9) com HUD e menus ajustados a ela. Opções em ultrawide\\uw-options.ini."
+ },
+ {
+  "en": "Allow Tearing (VRR / Low Latency)",
+  "pt": "Permitir tearing (VRR / baixa latência)"
+ },
+ {
+  "en": "Uses DXGI tearing presents for lowest latency and G-SYNC/FreeSync. Turn Off if you see a horizontal tear line on non-VRR or hybrid laptop displays.",
+  "pt": "Usa apresentação com tearing do DXGI para menor latência e G-SYNC/FreeSync. Desligue se vir uma linha de corte horizontal em telas sem VRR ou notebooks híbridos."
+ },
+ {
+  "en": "Locks presents to your display refresh (sync interval 1) to eliminate screen tearing, including with DLSS Frame Generation when supported by your driver.",
+  "pt": "Trava a apresentação na taxa de atualização da tela (intervalo de sync 1) para eliminar o tearing, inclusive com DLSS Frame Generation quando o driver suportar."
+ },
+ {
+  "en": "Skip Intro Movies",
+  "pt": "Pular vídeos de abertura"
+ },
+ {
+  "en": "Jumps straight past startup logos to the title screen.",
+  "pt": "Pula direto os logos iniciais até a tela de título."
+ },
+ {
+  "en": "Dynamic Weather Fix (Experimental)",
+  "pt": "Correção de clima dinâmico (Experimental)"
+ },
+ {
+  "en": "Fixes stuck weather locks, seasonal schedule progression, and day-0 forecast wraparound (ported from sov87/larp-weather-fix). Off by default.",
+  "pt": "Corrige climas travados, a progressão do calendário de estações e a virada da previsão do dia 0 (portado de sov87/larp-weather-fix). Desligado por padrão."
+ },
+ {
+  "en": "Lazy Pipeline Compilation",
+  "pt": "Compilação preguiçosa de pipelines"
+ },
+ {
+  "en": "Developer/benchmark shortcut — keep Off for normal gameplay to avoid 2–8s single-threaded compile freezes.",
+  "pt": "Atalho de desenvolvedor/benchmark — deixe Desligado no jogo normal para evitar congelamentos de 2–8s de compilação em uma thread."
+ },
+ {
+  "en": "Subrender Workers",
+  "pt": "Workers de sub-renderização"
+ },
+ {
+  "en": "DLSS Render Preset",
+  "pt": "Preset de renderização DLSS"
+ },
+ {
+  "en": "Transformer / CNN render preset for DLSS. Layer defaults to Preset K.",
+  "pt": "Preset de renderização Transformer / CNN para o DLSS. A camada usa o Preset K por padrão."
+ },
+ {
+  "en": "Default (K)",
+  "pt": "Padrão (K)"
+ },
+ {
+  "en": "DLSS INT8 Acceleration (RTX 20/30)",
+  "pt": "Aceleração INT8 do DLSS (RTX 20/30)"
+ },
+ {
+  "en": "Off (Stock FP16)",
+  "pt": "Desligado (FP16 padrão)"
+ },
+ {
+  "en": "Auto · Precision (INT8)",
+  "pt": "Automático · Precisão (INT8)"
+ },
+ {
+  "en": "Auto · Performance (INT8 2:4)",
+  "pt": "Automático · Desempenho (INT8 2:4)"
+ },
+ {
+  "en": "Preset M · Precision (INT8)",
+  "pt": "Preset M · Precisão (INT8)"
+ },
+ {
+  "en": "Preset M · Performance (INT8 2:4)",
+  "pt": "Preset M · Desempenho (INT8 2:4)"
+ },
+ {
+  "en": "Preset L · Precision (INT8)",
+  "pt": "Preset L · Precisão (INT8)"
+ },
+ {
+  "en": "Preset L · Performance (INT8 2:4)",
+  "pt": "Preset L · Desempenho (INT8 2:4)"
+ },
+ {
+  "en": "Texture Mip Bias",
+  "pt": "Mip bias de texturas"
+ },
+ {
+  "en": "Overrides layer texture mip bias. Negative values make textures sharper.",
+  "pt": "Substitui o mip bias de texturas da camada. Valores negativos deixam as texturas mais nítidas."
+ },
+ {
+  "en": "Stream Budget",
+  "pt": "Orçamento de streaming"
+ },
+ {
+  "en": "Caps texture and geometry streaming memory requested by the title.",
+  "pt": "Limita a memória de streaming de texturas e geometria pedida pelo jogo."
+ },
+ {
+  "en": "Card VRAM Budget",
+  "pt": "Orçamento de VRAM da placa"
+ },
+ {
+  "en": "Caps the VRAM allocation budget used by the compatibility layer.",
+  "pt": "Limita o orçamento de alocação de VRAM usado pela camada de compatibilidade."
+ },
+ {
+  "en": "DirectStorage Cache Cap",
+  "pt": "Limite do cache DirectStorage"
+ },
+ {
+  "en": "Maximum decoded data kept in the DirectStorage disk cache.",
+  "pt": "Máximo de dados decodificados mantidos no cache de disco do DirectStorage."
+ },
+ {
+  "en": "Custom MFG-Unlocker DLL",
+  "pt": "DLL personalizada do MFG-Unlocker"
+ },
+ {
+  "en": "Optional override DLL path. Leave blank to use the built-in verified mfg/MFGUnlocker.dll.",
+  "pt": "DLL alternativa opcional. Deixe em branco para usar o mfg/MFGUnlocker.dll integrado e verificado."
+ },
+ {
+  "en": "Owned add-on entitlement · 9PN4LLBR8RCH",
+  "pt": "Direito de complemento adquirido · 9PN4LLBR8RCH"
+ },
+ {
+  "en": "Vice City Pack",
+  "pt": "Pacote Vice City"
+ },
+ {
+  "en": "Owned add-on entitlement · 9PLVSSH8849X",
+  "pt": "Direito de complemento adquirido · 9PLVSSH8849X"
+ },
+ {
+  "en": "In-game mouse and keyboard",
+  "pt": "Teclado e mouse no jogo"
+ },
+ {
+  "en": "Off: the controller (Xbox/XInput) keeps the player slot and works in game, not just in F10. Turn on to play with mouse and keyboard.",
+  "pt": "Desligado: o controle (Xbox/XInput) fica com o slot do jogador e funciona no jogo, não só no F10. Ligue para jogar no teclado e mouse."
+ },
+ {
+  "en": "Deferred lists (VODKA 0.5.0)",
+  "pt": "Listas diferidas (VODKA 0.5.0)"
+ },
+ {
+  "en": "Translates command lists on their own threads: this is where the 0.5.0 CPU gain comes from. CPU only. Turn off if you notice stutter or drops.",
+  "pt": "Traduz as listas de comando em threads próprias: é de onde vem o ganho de CPU da 0.5.0. Só roda no processador. Desligue se notar travadas ou quedas."
+ },
+ {
+  "en": "Async compute (experimental on AMD)",
+  "pt": "Async compute (experimental na AMD)"
+ },
+ {
+  "en": "Hold ray tracing when entering the world",
+  "pt": "Segurar ray tracing ao entrar no mundo"
+ },
+ {
+  "en": "Frames without ray tracing on each world entry (AMD cards froze there). Sherex default: 300.",
+  "pt": "Quadros sem ray tracing a cada entrada no mundo (as AMD travavam ali). Padrão do Sherex: 300."
+ },
+ {
+  "en": "Game & Paths",
+  "pt": "Jogo e caminhos"
+ },
+ {
+  "en": "Tap A",
+  "pt": "Tocar A"
+ },
+ {
+  "en": "Hold A",
+  "pt": "Segurar A"
+ },
+ {
+  "en": "Click LS",
+  "pt": "Clicar LS"
+ },
+ {
+  "en": "Hold LS",
+  "pt": "Segurar LS"
+ },
+ {
+  "en": "Auto (PC)",
+  "pt": "Automático (PC)"
+ },
+ {
+  "en": "PC Keys",
+  "pt": "Teclas do PC"
+ },
+ {
+  "en": "Auto (1.5s)",
+  "pt": "Automático (1,5s)"
+ },
+ {
+  "en": "Native PC Actions",
+  "pt": "Ações nativas do PC"
+ },
+ {
+  "en": "Headlights",
+  "pt": "Faróis"
+ },
+ {
+  "en": "Native",
+  "pt": "Nativo"
+ },
+ {
+  "en": "Toggles vehicle headlights without ducking (H by default).",
+  "pt": "Liga/desliga os faróis do veículo sem abaixar (H por padrão)."
+ },
+ {
+  "en": "Quick Throw / Detonate",
+  "pt": "Arremesso rápido / Detonar"
+ },
+ {
+  "en": "Throws equipped throwable while aiming and detonates explosives (G by default).",
+  "pt": "Arremessa o item equipado enquanto mira e detona explosivos (G por padrão)."
+ },
+ {
+  "en": "Swap Camera Shoulder",
+  "pt": "Trocar ombro da câmera"
+ },
+ {
+  "en": "Swaps left/right aiming shoulder without jumping (X by default).",
+  "pt": "Troca o ombro de mira esquerdo/direito sem pular (X por padrão)."
+ },
+ {
+  "en": "Dive",
+  "pt": "Mergulhar"
+ },
+ {
+  "en": "Dive Underwater",
+  "pt": "Mergulhar na água"
+ },
+ {
+  "en": "Dives underwater while swimming (Ctrl by default).",
+  "pt": "Mergulha enquanto nada (Ctrl por padrão)."
+ },
+ {
+  "en": "Drive-By Aim",
+  "pt": "Mira em drive-by"
+ },
+ {
+  "en": "Aims from cars and boats without braking or opening the Weapon Wheel (RMB by default).",
+  "pt": "Mira de carros e barcos sem frear nem abrir a roda de armas (RMB por padrão)."
+ },
+ {
+  "en": "Focus",
+  "pt": "Foco"
+ },
+ {
+  "en": "Focus / Special Ability",
+  "pt": "Foco / Habilidade especial"
+ },
+ {
+  "en": "Single-button Focus / Special trigger (CapsLock or Mouse4 by default).",
+  "pt": "Ativa Foco / Especial com um botão (CapsLock ou Mouse4 por padrão)."
+ },
+ {
+  "en": "Vehicles & Aircraft",
+  "pt": "Veículos e aeronaves"
+ },
+ {
+  "en": "Handbrake",
+  "pt": "Freio de mão"
+ },
+ {
+  "en": "Car A",
+  "pt": "Carro A"
+ },
+ {
+  "en": "Aircraft Yaw Left",
+  "pt": "Guinada à esquerda (aeronave)"
+ },
+ {
+  "en": "Air X",
+  "pt": "Aéreo X"
+ },
+ {
+  "en": "Rudder yaw left while flying planes, helicopters, or blimps (Q by default).",
+  "pt": "Leme para a esquerda ao pilotar aviões, helicópteros ou dirigíveis (Q por padrão)."
+ },
+ {
+  "en": "Aircraft Yaw Right",
+  "pt": "Guinada à direita (aeronave)"
+ },
+ {
+  "en": "Air B",
+  "pt": "Aéreo B"
+ },
+ {
+  "en": "Rudder yaw right while flying planes, helicopters, or blimps (E by default).",
+  "pt": "Leme para a direita ao pilotar aviões, helicópteros ou dirigíveis (E por padrão)."
+ },
+ {
+  "en": "Movement & Sprint",
+  "pt": "Movimento e corrida"
+ },
+ {
+  "en": "Move Forward / Accelerate",
+  "pt": "Avançar / Acelerar"
+ },
+ {
+  "en": "Walk, run, or accelerate vehicles forward.",
+  "pt": "Andar, correr ou acelerar veículos para a frente."
+ },
+ {
+  "en": "Move Backward / Brake",
+  "pt": "Recuar / Frear"
+ },
+ {
+  "en": "LS Down",
+  "pt": "LS baixo"
+ },
+ {
+  "en": "Walk backward or brake/reverse vehicles.",
+  "pt": "Andar para trás ou frear/dar ré em veículos."
+ },
+ {
+  "en": "Move Left / Steer Left",
+  "pt": "Esquerda / Virar à esquerda"
+ },
+ {
+  "en": "LS Left",
+  "pt": "LS esquerda"
+ },
+ {
+  "en": "Strafe or steer left.",
+  "pt": "Andar de lado ou virar à esquerda."
+ },
+ {
+  "en": "Move Right / Steer Right",
+  "pt": "Direita / Virar à direita"
+ },
+ {
+  "en": "LS Right",
+  "pt": "LS direita"
+ },
+ {
+  "en": "Strafe or steer right.",
+  "pt": "Andar de lado ou virar à direita."
+ },
+ {
+  "en": "Sprint",
+  "pt": "Correr"
+ },
+ {
+  "en": "Auto-Sprint Key (Optional)",
+  "pt": "Tecla de corrida automática (opcional)"
+ },
+ {
+  "en": "Optional extra auto-sprint key (Shift already sprints via A on Classic scheme).",
+  "pt": "Tecla extra opcional de corrida automática (Shift já corre via A no esquema Clássico)."
+ },
+ {
+  "en": "Combat & Actions",
+  "pt": "Combate e ações"
+ },
+ {
+  "en": "Fire / Attack",
+  "pt": "Atirar / Atacar"
+ },
+ {
+  "en": "Primary trigger (shoot on foot, fire in vehicles).",
+  "pt": "Gatilho principal (atirar a pé e em veículos)."
+ },
+ {
+  "en": "Aim / Brake",
+  "pt": "Mirar / Frear"
+ },
+ {
+  "en": "Left trigger (aim on foot, cinematic speed down).",
+  "pt": "Gatilho esquerdo (mirar a pé, reduzir velocidade cinematográfica)."
+ },
+ {
+  "en": "Run / Sprint / Confirm",
+  "pt": "Correr / Disparar / Confirmar"
+ },
+ {
+  "en": "Reload / Cancel / Melee",
+  "pt": "Recarregar / Cancelar / Corpo a corpo"
+ },
+ {
+  "en": "Reload weapon, melee, or go back in menus.",
+  "pt": "Recarregar a arma, atacar corpo a corpo ou voltar nos menus."
+ },
+ {
+  "en": "Jump / Climb / Boat Jump",
+  "pt": "Pular / Escalar / Pulo de barco"
+ },
+ {
+  "en": "Jump, climb, boat jump, or Cinematic Auto Drive.",
+  "pt": "Pular, escalar, pulo de barco ou direção automática cinematográfica."
+ },
+ {
+  "en": "Enter / Exit Vehicle",
+  "pt": "Entrar / Sair do veículo"
+ },
+ {
+  "en": "Enter, hijack, or exit vehicles.",
+  "pt": "Entrar, roubar ou sair de veículos."
+ },
+ {
+  "en": "Weapon Wheel",
+  "pt": "Roda de armas"
+ },
+ {
+  "en": "Cover / Car Fire",
+  "pt": "Cobertura / Tiro do carro"
+ },
+ {
+  "en": "Take cover on foot or fire from vehicles.",
+  "pt": "Proteger-se a pé ou atirar de veículos."
+ },
+ {
+  "en": "Crouch / Horn / Gear",
+  "pt": "Agachar / Buzina / Trem de pouso"
+ },
+ {
+  "en": "Crouch on foot, horn in cars, landing gear in aircraft.",
+  "pt": "Agachar a pé, buzina nos carros, trem de pouso nas aeronaves."
+ },
+ {
+  "en": "Look Behind",
+  "pt": "Olhar para trás"
+ },
+ {
+  "en": "Look behind on foot and in vehicles (C or Middle Click).",
+  "pt": "Olhar para trás a pé e em veículos (C ou clique do meio)."
+ },
+ {
+  "en": "Menus & D-Pad",
+  "pt": "Menus e direcional"
+ },
+ {
+  "en": "Pause Menu",
+  "pt": "Menu de pausa"
+ },
+ {
+  "en": "Opens the game pause menu and map.",
+  "pt": "Abre o menu de pausa e o mapa do jogo."
+ },
+ {
+  "en": "View",
+  "pt": "Exibir"
+ },
+ {
+  "en": "Change Camera",
+  "pt": "Mudar câmera"
+ },
+ {
+  "en": "Cycles camera distance and first-person view.",
+  "pt": "Alterna a distância da câmera e a primeira pessoa."
+ },
+ {
+  "en": "D-Pad Up / Phone",
+  "pt": "Direcional cima / Celular"
+ },
+ {
+  "en": "Opens phone / navigates up.",
+  "pt": "Abre o celular / navega para cima."
+ },
+ {
+  "en": "D-Pad Down",
+  "pt": "Direcional baixo"
+ },
+ {
+  "en": "Character wheel / radar zoom.",
+  "pt": "Roda de personagens / zoom do radar."
+ },
+ {
+  "en": "D-Pad Left",
+  "pt": "Direcional esquerda"
+ },
+ {
+  "en": "Left contextual action / radio.",
+  "pt": "Ação contextual esquerda / rádio."
+ },
+ {
+  "en": "Interact / D-Pad Right",
+  "pt": "Interagir / Direcional direita"
+ },
+ {
+  "en": "Context interact, partner menu, and headlights fallback (E or Right).",
+  "pt": "Interação contextual, menu de parceiro e faróis alternativos (E ou Direita)."
+ },
+ {
+  "en": "Minigame Right-Stick Controls",
+  "pt": "Controles de analógico direito em minigames"
+ },
+ {
+  "en": "Hold for Mouse Right-Stick",
+  "pt": "Segure para analógico direito no mouse"
+ },
+ {
+  "en": "Hold Alt to steer the 360° Right Stick with mouse during hotwiring, lockpicking, or fishing (auto-activates in detected minigames).",
+  "pt": "Segure Alt para mover o analógico direito em 360° com o mouse em ligação direta, arrombamento ou pesca (ativa sozinho em minigames detectados)."
+ },
+ {
+  "en": "Right Stick Up",
+  "pt": "Analógico direito cima"
+ },
+ {
+  "en": "Keyboard Right Stick up fallback (I by default).",
+  "pt": "Analógico direito para cima pelo teclado (I por padrão)."
+ },
+ {
+  "en": "Right Stick Down",
+  "pt": "Analógico direito baixo"
+ },
+ {
+  "en": "RS Down",
+  "pt": "RS baixo"
+ },
+ {
+  "en": "Keyboard Right Stick down fallback (K by default).",
+  "pt": "Analógico direito para baixo pelo teclado (K por padrão)."
+ },
+ {
+  "en": "Right Stick Left",
+  "pt": "Analógico direito esquerda"
+ },
+ {
+  "en": "RS Left",
+  "pt": "RS esquerda"
+ },
+ {
+  "en": "Keyboard Right Stick left fallback (J by default).",
+  "pt": "Analógico direito para a esquerda pelo teclado (J por padrão)."
+ },
+ {
+  "en": "Right Stick Right",
+  "pt": "Analógico direito direita"
+ },
+ {
+  "en": "RS Right",
+  "pt": "RS direita"
+ },
+ {
+  "en": "Keyboard Right Stick right fallback (L by default).",
+  "pt": "Analógico direito para a direita pelo teclado (L por padrão)."
+ },
+ {
+  "en": "Borderless fills the whole monitor with Direct Flip and instant Alt+Tab (default). Windowed uses a standard movable frame. Alt+Enter toggles anytime.",
+  "pt": "Sem bordas preenche todo o monitor com Direct Flip e Alt+Tab instantâneo (padrão). Janela usa uma moldura móvel comum. Alt+Enter alterna a qualquer momento."
+ },
+ {
+  "en": "Output display resolution.",
+  "pt": "Resolução de saída da tela."
+ },
+ {
+  "en": "Target frame-rate cap. Leave Auto or pick 60 for smooth pacing.",
+  "pt": "Limite de FPS desejado. Deixe em Automático ou escolha 60 para um ritmo suave."
+ },
+ {
+  "en": "Render at a lower internal resolution and reconstruct cleanly with DLSS, FSR, or XeSS.",
+  "pt": "Renderiza em resolução interna menor e reconstrói com limpeza via DLSS, FSR ou XeSS."
+ },
+ {
+  "en": "Replaces built-in spatial RT denoisers with NVIDIA DLSS Ray Reconstruction (Preset F). Requires nvngx_dlssd.dll in Runtimes.",
+  "pt": "Troca os denoisers espaciais de RT integrados pelo NVIDIA DLSS Ray Reconstruction (Preset F). Requer nvngx_dlssd.dll em Runtimes."
+ },
+ {
+  "en": "Post-upscale sharpening strength (HDR-safe AMD RCAS/CAS for DLSS, built-in RCAS for FSR).",
+  "pt": "Força da nitidez pós-upscale (AMD RCAS/CAS seguro para HDR no DLSS, RCAS integrado no FSR)."
+ },
+ {
+  "en": "Reduces input latency, especially helpful with DLSS Frame Generation.",
+  "pt": "Reduz a latência de entrada, útil especialmente com DLSS Frame Generation."
+ },
+ {
+  "en": "Lowering texture detail saves VRAM on 8 GB GPUs.",
+  "pt": "Reduzir o detalhe das texturas economiza VRAM em GPUs de 8 GB."
+ },
+ {
+  "en": "Camera and object motion blur.",
+  "pt": "Desfoque de movimento da câmera e de objetos."
+ },
+ {
+  "en": "Experimental. Off keeps distant scenes and backgrounds sharp (applies on next launch).",
+  "pt": "Experimental. Desligado mantém cenas distantes e fundos nítidos (aplica no próximo início)."
+ },
+ {
+  "en": "Experimental (build 1.0.2.1). Off removes extra dark vignette when aiming or driving fast.",
+  "pt": "Experimental (build 1.0.2.1). Desligado remove a vinheta escura extra ao mirar ou dirigir rápido."
+ },
+ {
+  "en": "Experimental. Off skips heat shimmer distortion in early composite & scattering while keeping sky/atmosphere intact.",
+  "pt": "Experimental. Desligado pula a distorção de calor na composição inicial e na dispersão, mantendo céu/atmosfera intactos."
+ },
+ {
+  "en": "Display brightness curve. Auto matches the console default (2.40).",
+  "pt": "Curva de brilho da tela. Automático segue o padrão do console (2.40)."
+ },
+ {
+  "en": "−1 Level",
+  "pt": "−1 nível"
+ },
+ {
+  "en": "−2 Levels",
+  "pt": "−2 níveis"
+ },
+ {
+  "en": "Off (0)",
+  "pt": "Desligado (0)"
+ },
+ {
+  "en": "Shadows & Ray Tracing",
+  "pt": "Sombras e ray tracing"
+ },
+ {
+  "en": "Lighting & Global Illumination",
+  "pt": "Iluminação e iluminação global"
+ },
+ {
+  "en": "Water & Reflections",
+  "pt": "Água e reflexos"
+ },
+ {
+  "en": "World, Vehicles & Peds",
+  "pt": "Mundo, veículos e pedestres"
+ },
+ {
+  "en": "LOD & Streaming",
+  "pt": "LOD e streaming"
+ },
+ {
+  "en": "Core D3D12",
+  "pt": "Núcleo D3D12"
+ },
+ {
+  "en": "Window & Input",
+  "pt": "Janela e entrada"
+ },
+ {
+  "en": "RTX Upscaling",
+  "pt": "Upscaling RTX"
+ },
+ {
+  "en": "RTX Ray Reconstruction",
+  "pt": "Ray Reconstruction RTX"
+ },
+ {
+  "en": "RTX 20/30 INT8 Acceleration",
+  "pt": "Aceleração INT8 RTX 20/30"
+ },
+ {
+  "en": "Universal FSR",
+  "pt": "FSR universal"
+ },
+ {
+  "en": "RTX 20/30/40 DLSS FG Unlocker",
+  "pt": "Desbloqueio de DLSS FG RTX 20/30/40"
+ },
+ {
+  "en": "Output size the title renders at: its window, its back buffers and the targets sized from the output (the render size is a part of it).",
+  "pt": "Tamanho de saída em que o jogo renderiza: a janela, os back buffers e os alvos dimensionados pela saída (o tamanho de render é uma fração dele)."
+ },
+ {
+  "en": "Window mode",
+  "pt": "Modo de janela"
+ },
+ {
+  "en": "Borderless: fills the whole monitor with Direct Flip and instant Alt+Tab (default). Windowed: standard movable window with a frame. Alt+Enter toggles while playing.",
+  "pt": "Sem bordas: preenche todo o monitor com Direct Flip e Alt+Tab instantâneo (padrão). Janela: janela móvel comum com moldura. Alt+Enter alterna durante o jogo."
+ },
+ {
+  "en": "Frames a second the title aims for: the frame interval it asks for and the least step of its game clock.",
+  "pt": "Quadros por segundo que o jogo busca: o intervalo de quadro que ele pede e o menor passo do relógio do jogo."
+ },
+ {
+  "en": "What upscales the picture: NVIDIA DLSS, or AMD FSR (FSR 4 on the AMD cards that have it, else FSR 3.1), in place of the title's own, which renders at two thirds of the output size (off).",
+  "pt": "O que faz o upscale da imagem: NVIDIA DLSS ou AMD FSR (FSR 4 nas placas AMD que têm, senão FSR 3.1), no lugar do próprio do jogo, que renderiza a dois terços do tamanho de saída (desligado)."
+ },
+ {
+  "en": "Upscaler mode",
+  "pt": "Modo do upscaler"
+ },
+ {
+  "en": "Upscaler sharpening",
+  "pt": "Nitidez do upscaler"
+ },
+ {
+  "en": "Sharpening strength for the upscaled picture (off to 1.0): runs AMD RCAS or CAS under DLSS, FSR's own RCAS under FSR, none with the title's own upscaler.",
+  "pt": "Força da nitidez da imagem com upscale (desligado até 1.0): usa AMD RCAS ou CAS no DLSS, o RCAS do próprio FSR no FSR, nenhuma com o upscaler do jogo."
+ },
+ {
+  "en": "DLSS sharpener",
+  "pt": "Nitidez do DLSS"
+ },
+ {
+  "en": "Sharpening filter used with DLSS: AMD RCAS (anti-ringing + denoise, default) or AMD CAS (contrast-adaptive micro-contrast). Switches live.",
+  "pt": "Filtro de nitidez usado com DLSS: AMD RCAS (anti-ringing + redução de ruído, padrão) ou AMD CAS (microcontraste adaptativo). Muda na hora."
+ },
+ {
+  "en": "Use DLSS to denoise ray-traced reflections and shadows. Requires nvngx_dlssd.dll. The title's spatial filters are configured at startup.",
+  "pt": "Usa o DLSS para remover ruído de reflexos e sombras com ray tracing. Requer nvngx_dlssd.dll. Os filtros espaciais do jogo são configurados no início."
+ },
+ {
+  "en": "Frame generator",
+  "pt": "Gerador de quadros"
+ },
+ {
+  "en": "The driver starts each frame's game tick as late as the card can take the frame, so what the pad does shows sooner. Boost also holds the card at its highest clock. NVIDIA cards.",
+  "pt": "O driver inicia o tick de jogo de cada quadro o mais tarde que a placa aguenta, então o que o controle faz aparece antes. Boost também mantém a placa no clock máximo. Placas NVIDIA."
+ },
+ {
+  "en": "Texture detail",
+  "pt": "Detalhe das texturas"
+ },
+ {
+  "en": "Streamed textures one or two levels coarser than the title asks for, at every distance: each level down takes about three quarters off the nearest textures' memory on the card. For a card whose memory fills (the VRAM row of the panel, F9).",
+  "pt": "Texturas transmitidas um ou dois níveis mais grosseiras do que o jogo pede, em qualquer distância: cada nível a menos tira cerca de três quartos da memória das texturas mais próximas na placa. Para placas cuja memória enche (a linha VRAM do painel, F9)."
+ },
+ {
+  "en": "Depth of field",
+  "pt": "Profundidade de campo"
+ },
+ {
+  "en": "Experimental. Off: no depth-of-field blur, everything stays in focus.",
+  "pt": "Experimental. Desligado: sem desfoque de profundidade de campo, tudo fica em foco."
+ },
+ {
+  "en": "First-person view",
+  "pt": "Visão em primeira pessoa"
+ },
+ {
+  "en": "Switches to the character's view on foot and while driving. F7 also toggles it. Game build 1.0.2.1 only.",
+  "pt": "Muda para a visão do personagem a pé e dirigindo. F7 também alterna. Só na build 1.0.2.1 do jogo."
+ },
+ {
+  "en": "Vignette",
+  "pt": "Vinheta"
+ },
+ {
+  "en": "Experimental. Off: the corners of the picture are not darkened (the final pass runs a little slower).",
+  "pt": "Experimental. Desligado: os cantos da imagem não escurecem (o passe final fica um pouco mais lento)."
+ },
+ {
+  "en": "Aim and speed vignette",
+  "pt": "Vinheta de mira e velocidade"
+ },
+ {
+  "en": "Dark screen edges",
+  "pt": "Bordas escuras da tela"
+ },
+ {
+  "en": "Experimental, partial: if square blocks show, turn it back on. Off: the top, bottom and sides are not darkened.",
+  "pt": "Experimental, parcial: se aparecerem blocos quadrados, ligue de novo. Desligado: topo, base e laterais não escurecem."
+ },
+ {
+  "en": "Heat haze",
+  "pt": "Distorção de calor"
+ },
+ {
+  "en": "Experimental. Off: skips heat shimmer distortion while keeping sky and atmosphere intact.",
+  "pt": "Experimental. Desligado: pula a distorção de calor, mantendo céu e atmosfera intactos."
+ },
+ {
+  "en": "Draw distance scale",
+  "pt": "Escala da distância de desenho"
+ },
+ {
+  "en": "Scales object and grass detail distances and raises small-object culling below 100% to cut CPU draw calls live.",
+  "pt": "Ajusta as distâncias de detalhe de objetos e grama e aumenta o descarte de objetos pequenos abaixo de 100% para cortar draw calls da CPU na hora."
+ },
+ {
+  "en": "Crowd density",
+  "pt": "Densidade de pedestres"
+ },
+ {
+  "en": "Scales ambient pedestrian and scenario spawn density live (0% to 150%) to cut CPU AI and draw load (1.0.2.1).",
+  "pt": "Ajusta na hora a densidade de pedestres e cenários (0% a 150%) para cortar a carga de IA e desenho na CPU (1.0.2.1)."
+ },
+ {
+  "en": "Traffic density",
+  "pt": "Densidade de tráfego"
+ },
+ {
+  "en": "Scales road and parked vehicle spawn density live (0% to 150%) to cut CPU simulation and draw load (1.0.2.1).",
+  "pt": "Ajusta na hora a densidade de veículos na rua e estacionados (0% a 150%) para cortar a carga de simulação e desenho na CPU (1.0.2.1)."
+ },
+ {
+  "en": "Render scale (title's)",
+  "pt": "Escala de render (do jogo)"
+ },
+ {
+  "en": "Temporal anti-aliasing",
+  "pt": "Anti-aliasing temporal"
+ },
+ {
+  "en": "The title's temporal anti-aliasing: 0 turns it off, above 0 on (1 is the title's default).",
+  "pt": "O anti-aliasing temporal do jogo: 0 desliga, acima de 0 liga (1 é o padrão do jogo)."
+ },
+ {
+  "en": "Motion blur",
+  "pt": "Desfoque de movimento"
+ },
+ {
+  "en": "The title's motion blur.",
+  "pt": "O desfoque de movimento do jogo."
+ },
+ {
+  "en": "Motion blur limit",
+  "pt": "Limite do desfoque de movimento"
+ },
+ {
+  "en": "Longest blur, the limit of the motion blur's length (the title's default is 16).",
+  "pt": "Desfoque mais longo, o limite do comprimento do desfoque de movimento (o padrão do jogo é 16)."
+ },
+ {
+  "en": "Motion blur scale",
+  "pt": "Escala do desfoque de movimento"
+ },
+ {
+  "en": "Strength of the motion blur, a factor on its length (the title's default is 1).",
+  "pt": "Força do desfoque de movimento, um fator sobre o comprimento (o padrão do jogo é 1)."
+ },
+ {
+  "en": "Gamma",
+  "pt": "Gama"
+ },
+ {
+  "en": "The picture's gamma, 2.4 at the title's default of 15 (gamma x 0.0533 + 1.6).",
+  "pt": "O gama da imagem, 2.4 no padrão do jogo de 15 (gama x 0.0533 + 1.6)."
+ },
+ {
+  "en": "Sync interval",
+  "pt": "Intervalo de sync"
+ },
+ {
+  "en": "ultra quality",
+  "pt": "ultra qualidade"
+ },
+ {
+  "en": "ultra performance",
+  "pt": "ultra desempenho"
+ },
+ {
+  "en": "fix is",
+  "pt": "correção é"
+ },
+ {
+  "en": "fixes are",
+  "pt": "correções são"
+ },
+ {
+  "en": "Auto-saved",
+  "pt": "Salvo automaticamente"
+ },
+ {
+  "en": "Playing",
+  "pt": "Jogando"
+ },
+ {
+  "en": "Preparing",
+  "pt": "Preparando"
+ },
+ {
+  "en": "Set up",
+  "pt": "Ajustar"
+ },
+ {
+  "en": "Ready to",
+  "pt": "Pronto para"
+ },
+ {
+  "en": "lines captured",
+  "pt": "linhas capturadas"
+ },
+ {
+  "en": "Fix in Game & Paths",
+  "pt": "Corrigir em Jogo & Caminhos"
+ },
+ {
+  "en": "Enable DLSS FG 2×",
+  "pt": "Ativar DLSS FG 2×"
+ },
+ {
+  "en": "runtimes verified",
+  "pt": "runtimes verificados"
+ },
+ {
+  "en": "\" title=\"Reset",
+  "pt": "\" title=\"Restaurar"
+ },
+ {
+  "en": "\" aria-label=\"Reset",
+  "pt": "\" aria-label=\"Restaurar"
+ },
+ {
+  "en": "\" title=\"Clear",
+  "pt": "\" title=\"Limpar"
+ },
+ {
+  "en": "\" aria-label=\"Clear",
+  "pt": "\" aria-label=\"Limpar"
+ },
+ {
+  "en": "\" placeholder=\"Auto · uses built-in mfg/MFGUnlocker.dll\" title=\"",
+  "pt": "\" placeholder=\"Automático · usa o mfg/MFGUnlocker.dll embutido\" title=\""
+ },
+ {
+  "en": "Built-in",
+  "pt": "Embutido"
+ },
+ {
+  "en": "Install DLSS FG + MFG",
+  "pt": "Instalar DLSS FG + MFG"
+ },
+ {
+  "en": "Appearance & Theme",
+  "pt": "Aparência & Tema"
+ },
+ {
+  "en": "Auto grows the launcher with its window, so a maximized window on a big screen gets bigger text and controls.",
+  "pt": "Automático aumenta o launcher junto com a janela, então uma janela maximizada em tela grande ganha texto e controles maiores."
+ },
+ {
+  "en": "Color Theme",
+  "pt": "Tema de cores"
+ },
+ {
+  "en": "Applies to the VODKA launcher and all in-game overlays (F9 performance HUD, F10 menu, pipeline progress). Default: Ember.",
+  "pt": "Vale para o launcher VODKA e todas as sobreposições no jogo (HUD de desempenho F9, menu F10, progresso de pipelines). Padrão: Ember."
+ },
+ {
+  "en": "Fine-tune individual background, surface, text, and accent colors for both launcher and overlays.",
+  "pt": "Ajuste uma a uma as cores de fundo, superfície, texto e destaque do launcher e das sobreposições."
+ },
+ {
+  "en": "Loading bindings.ini…",
+  "pt": "Carregando bindings.ini…"
+ },
+ {
+  "en": "Retry",
+  "pt": "Tentar de novo"
+ },
+ {
+  "en": "Press key / mouse…",
+  "pt": "Pressione tecla / mouse…"
+ },
+ {
+  "en": "\" title=\"Click to rebind (",
+  "pt": "\" title=\"Clique para reatribuir ("
+ },
+ {
+  "en": "\" aria-label=\"Remove",
+  "pt": "\" aria-label=\"Remover"
+ },
+ {
+  "en": "Hold Alt + mouse or use I/J/K/L for 360° minigames (hotwiring, lockpicking, fishing)",
+  "pt": "Segure Alt + mouse ou use I/J/K/L nos minigames de 360° (ligação direta, arrombamento, pesca)"
+ },
+ {
+  "en": "Click any binding to rebind with keyboard, mouse buttons (LMB–MB5), or scroll wheel. Esc cancels capture.",
+  "pt": "Clique em qualquer atalho para reatribuir com teclado, botões do mouse (LMB–MB5) ou roda de rolagem. Esc cancela a captura."
+ },
+ {
+  "en": "Reload",
+  "pt": "Recarregar"
+ },
+ {
+  "en": "In-game preset: Classic.",
+  "pt": "Predefinição no jogo: Clássico."
+ },
+ {
+  "en": "Make sure GTA VI's in-game controller scheme (",
+  "pt": "Confira se o esquema de controle do GTA VI no jogo ("
+ },
+ {
+  "en": "Pause → Settings → Controls",
+  "pt": "Pausa → Configurações → Controles"
+ },
+ {
+  "en": ") is set to",
+  "pt": ") está em"
+ },
+ {
+  "en": "Classic",
+  "pt": "Clássico"
+ },
+ {
+  "en": "sprints,",
+  "pt": "corre,"
+ },
+ {
+  "en": "crouches,",
+  "pt": "agacha,"
+ },
+ {
+  "en": "jumps, and PC key prompts match your bindings.",
+  "pt": "pula, e os avisos de teclas do PC batem com seus atalhos."
+ },
+ {
+  "en": "DualSense Controller",
+  "pt": "Controle DualSense"
+ },
+ {
+  "en": "Mouse, Aim & Sprint",
+  "pt": "Mouse, Mira & Corrida"
+ },
+ {
+  "en": "Native 1:1 Mouse Aim",
+  "pt": "Mira nativa 1:1 no mouse"
+ },
+ {
+  "en": "Hooks the game camera for raw 1:1 mouse input without stick acceleration.",
+  "pt": "Intercepta a câmera do jogo para entrada bruta 1:1 do mouse, sem aceleração de analógico."
+ },
+ {
+  "en": "1:1 Aim Sensitivity",
+  "pt": "Sensibilidade da mira 1:1"
+ },
+ {
+  "en": "Radians per mouse count when Native 1:1 Aim is enabled (default 0.0015).",
+  "pt": "Radianos por contagem do mouse com a Mira nativa 1:1 ativada (padrão 0.0015)."
+ },
+ {
+  "en": "Stick Look Sensitivity",
+  "pt": "Sensibilidade do analógico"
+ },
+ {
+  "en": "Fallback right-stick deflection per pixel when Native Aim is off or in weapon wheel (default 0.135).",
+  "pt": "Deflexão reserva do analógico direito por pixel com a Mira nativa desligada ou na roda de armas (padrão 0.135)."
+ },
+ {
+  "en": "Invert Y-Axis",
+  "pt": "Inverter eixo Y"
+ },
+ {
+  "en": "Swaps vertical up and down look direction for 1:1 mouse aim.",
+  "pt": "Inverte a direção vertical do olhar (cima e baixo) na mira 1:1 do mouse."
+ },
+ {
+  "en": "Menu & Map Mouse Cursor",
+  "pt": "Cursor do mouse em menus & mapa"
+ },
+ {
+  "en": "Enables hover selection, left/right click, wheel scroll, and map dragging with the mouse.",
+  "pt": "Ativa seleção ao passar o mouse, clique esquerdo/direito, rolagem pela roda e arrastar o mapa com o mouse."
+ },
+ {
+  "en": "On-Screen Button Prompts",
+  "pt": "Avisos de botões na tela"
+ },
+ {
+  "en": "Shows PC keyboard key caps matching your bindings.ini, PlayStation symbols, or Xbox icons (applies on next launch).",
+  "pt": "Mostra teclas do teclado de PC conforme seu bindings.ini, símbolos de PlayStation ou ícones de Xbox (vale na próxima abertura)."
+ },
+ {
+  "en": "Hooks GTA VI's native control system for H headlights, G quick-throw, X shoulder swap, Ctrl dive, RMB drive-by aim, and 0 ms minigame detection.",
+  "pt": "Intercepta o sistema de controles nativo do GTA VI para faróis no H, arremesso rápido no G, troca de ombro no X, mergulho no Ctrl, mira de dentro do veículo no RMB e detecção de minigames em 0 ms."
+ },
+ {
+  "en": "Scroll-Wheel Weapon Switch",
+  "pt": "Troca de arma pela roda do mouse"
+ },
+ {
+  "en": "Scroll wheel cycles weapons on foot and items inside the Weapon Wheel (Map zoom and Menus unaffected).",
+  "pt": "A roda do mouse alterna armas a pé e itens dentro da Roda de armas (zoom do mapa e menus não são afetados)."
+ },
+ {
+  "en": "Per-Seat Keyboard Driving & Aircraft",
+  "pt": "Direção & aeronaves no teclado por assento"
+ },
+ {
+  "en": "W/S gas & brake, Space handbrake (cars) / boat jump (boats) / Auto Drive (Cinematic), Q/E aircraft yaw. F5 toggles off live.",
+  "pt": "W/S acelera & freia, Space freio de mão (carros) / salto (barcos) / Direção automática (Cinemático), Q/E guinada de aeronaves. F5 desliga na hora."
+ },
+ {
+  "en": "Auto holds the camera free for 1.5s after mouse motion (GTA V PC feel). F8 cycles live in-game.",
+  "pt": "Automático deixa a câmera livre por 1.5s após mexer o mouse (estilo GTA V no PC). F8 alterna ao vivo no jogo."
+ },
+ {
+  "en": "Only used if you bind an extra Auto-Sprint key (Shift already sprints on Classic via A).",
+  "pt": "Só é usado se você atribuir uma tecla extra de Corrida automática (no Clássico o Shift já corre via A)."
+ },
+ {
+  "en": "Post-Processing & Screen Effects",
+  "pt": "Pós-processamento & efeitos de tela"
+ },
+ {
+  "en": "World & Performance",
+  "pt": "Mundo & Desempenho"
+ },
+ {
+  "en": "Paths & Driver Profile",
+  "pt": "Caminhos & perfil do driver"
+ },
+ {
+  "en": "NVIDIA Driver Shader Profile",
+  "pt": "Perfil de shaders do driver NVIDIA"
+ },
+ {
+  "en": "Applies NVIDIA driver profile tweaks via",
+  "pt": "Aplica ajustes no perfil do driver NVIDIA via"
+ },
+ {
+  "en": "(may ask for admin rights).",
+  "pt": "(pode pedir permissão de administrador)."
+ },
+ {
+  "en": "Apply NV Profile",
+  "pt": "Aplicar perfil NV"
+ },
+ {
+  "en": "engine performance tuning",
+  "pt": "ajuste de desempenho do motor"
+ },
+ {
+  "en": "overrides entitlements mfg unlocker",
+  "pt": "substituições direitos mfg unlocker"
+ },
+ {
+  "en": "shader replacements folder override",
+  "pt": "substituição de shaders pasta substituta"
+ },
+ {
+  "en": "untested engine graphics",
+  "pt": "gráficos do motor não testados"
+ },
+ {
+  "en": "Engine & Performance Tuning",
+  "pt": "Motor & ajuste de desempenho"
+ },
+ {
+  "en": "Overrides & Entitlements",
+  "pt": "Substituições & direitos"
+ },
+ {
+  "en": "Untested Title Graphics",
+  "pt": "Gráficos do jogo não testados"
+ },
+ {
+  "en": "raw engine settings · host effect untested",
+  "pt": "configurações brutas do motor · efeito no host não testado"
+ },
+ {
+  "en": "Reload INI",
+  "pt": "Recarregar INI"
+ },
+ {
+  "en": "Reset tab",
+  "pt": "Restaurar aba"
+ },
+ {
+  "en": "SHA-256 Verified",
+  "pt": "SHA-256 verificado"
+ },
+ {
+  "en": "Hash Mismatch",
+  "pt": "Hash divergente"
+ },
+ {
+  "en": "Missing:",
+  "pt": "Faltando:"
+ },
+ {
+  "en": "SHA-256 differs:",
+  "pt": "SHA-256 diferente:"
+ },
+ {
+  "en": "Import",
+  "pt": "Importar"
+ },
+ {
+  "en": "title=\"Open",
+  "pt": "title=\"Abrir"
+ },
+ {
+  "en": "Folder",
+  "pt": "Pasta"
+ },
+ {
+  "en": "runtime folder",
+  "pt": "pasta de runtimes"
+ },
+ {
+  "en": "Verified Runtimes & MFG-Unlocker",
+  "pt": "Runtimes verificados & MFG-Unlocker"
+ },
+ {
+  "en": "Recheck",
+  "pt": "Verificar de novo"
+ },
+ {
+  "en": "Open Folder",
+  "pt": "Abrir pasta"
+ },
+ {
+  "en": "Install All Missing (",
+  "pt": "Instalar faltantes ("
+ },
+ {
+  "en": "All",
+  "pt": "Todos"
+ },
+ {
+  "en": "Auto-scroll",
+  "pt": "Rolagem automática"
+ },
+ {
+  "en": "Copy",
+  "pt": "Copiar"
+ },
+ {
+  "en": "Jump to latest",
+  "pt": "Ir para o mais recente"
+ },
+ {
+  "en": "No",
+  "pt": "Sem"
+ },
+ {
+  "en": "output yet. Launch the game or prepare shaders to stream live logs.",
+  "pt": "saída até agora. Abra o jogo ou prepare os shaders para ver os logs ao vivo."
+ },
+ {
+  "en": "Color Presets",
+  "pt": "Predefinições de cor"
+ },
+ {
+  "en": "Quick Swatches",
+  "pt": "Amostras rápidas"
+ },
+ {
+  "en": "All 14 CSS Tokens",
+  "pt": "Todos os 14 tokens CSS"
+ },
+ {
+  "en": "Data folder changed. Existing saves in \"",
+  "pt": "A pasta de dados mudou. Os saves existentes em \""
+ },
+ {
+  "en": "\" were not moved — use PC Setup → Import Saves if you want to copy them here.",
+  "pt": "\" não foram movidos — use Ajuste do PC → Importar saves se quiser copiá-los para cá."
+ },
+ {
+  "en": "about",
+  "pt": "cerca de"
+ },
+ {
+  "en": "Preparation stopped",
+  "pt": "A preparação parou"
+ },
+ {
+  "en": "Whatever is already done is kept: the next preparation picks up where it stopped.",
+  "pt": "O que já ficou pronto está guardado: a próxima preparação continua de onde parou."
+ },
+ {
+  "en": "Play anyway",
+  "pt": "Jogar assim mesmo"
+ },
+ {
+  "en": "With the game closed, on all cores.",
+  "pt": "Com o jogo fechado, em todos os núcleos."
+ },
+ {
+  "en": "Cancel opens the game now: it does whatever is left on its own, with some stutter.",
+  "pt": "Cancelar abre o jogo agora: ele faz o que faltar sozinho, com algumas travadas."
+ },
+ {
+  "en": "The next Play picks up where it left off.",
+  "pt": "O próximo Play continua de onde parou."
+ },
+ {
+  "en": "Installing",
+  "pt": "Instalando"
+ },
+ {
+  "en": "Runtime Directory —",
+  "pt": "Diretório de runtimes —"
+ },
+ {
+  "en": "Enter a valid number for",
+  "pt": "Digite um número válido para"
+ },
+ {
+  "en": "2 levels down",
+  "pt": "2 níveis abaixo"
+ },
+ {
+  "en": "asks for admin",
+  "pt": "pede administrador"
+ },
+ {
+  "en": "needs a restart",
+  "pt": "precisa reiniciar"
+ },
+ {
+  "en": "unknown date",
+  "pt": "data desconhecida"
+ },
+ {
+  "en": "· newest",
+  "pt": "· mais recente"
+ },
+ {
+  "en": "Import saves",
+  "pt": "Importar saves"
+ },
+ {
+  "en": "Coming from LarpCity?",
+  "pt": "Vindo do LarpCity?"
+ },
+ {
+  "en": "Bring your story saves over. Your current VODKA saves are backed up first, never deleted.",
+  "pt": "Traga seus saves da história. Os saves atuais do VODKA ganham backup antes, nunca são apagados."
+ },
+ {
+  "en": "Nothing changes until you press a button.",
+  "pt": "Nada muda até você apertar um botão."
+ },
+ {
+  "en": "to look at",
+  "pt": "para verificar"
+ },
+ {
+  "en": "Copied",
+  "pt": "Copiado"
+ },
+ {
+  "en": "No saves found in that folder (looked for data\\7952987A\\saves).",
+  "pt": "Nenhum save encontrado nessa pasta (procurado em data\\7952987A\\saves)."
+ },
+ {
+  "en": "Auto-updating to Sherex AMD v",
+  "pt": "Atualizando automaticamente para o Sherex AMD v"
+ },
+ {
+  "en": "Update to v",
+  "pt": "Atualizar para v"
+ },
+ {
+  "en": "available on GitHub: downloads, checks and reopens",
+  "pt": "disponível no GitHub: baixa, confere e reabre"
+ },
+ {
+  "en": ": checks GitHub for a new version",
+  "pt": ": procura versão nova no GitHub"
+ },
+ {
+  "en": "available",
+  "pt": "disponível"
+ },
+ {
+  "en": "Installed v",
+  "pt": "Instalada v"
+ },
+ {
+  "en": "· verified by SHA-256 (",
+  "pt": "· conferida por SHA-256 ("
+ },
+ {
+  "en": ") · your settings, saves and cache stay",
+  "pt": ") · suas configurações, saves e cache ficam"
+ },
+ {
+  "en": "Later",
+  "pt": "Depois"
+ },
+ {
+  "en": "Update and reopen",
+  "pt": "Atualizar e reabrir"
+ },
+ {
+  "en": ") · already the newest version.",
+  "pt": ") · já é a versão mais nova."
+ },
+ {
+  "en": "Join Fluxer",
+  "pt": "Entrar no Fluxer"
+ },
+ {
+  "en": "VODKA community",
+  "pt": "Comunidade VODKA"
+ },
+ {
+  "en": "Auto-update",
+  "pt": "Atualização automática"
+ },
+ {
+  "en": "See updates on GitHub",
+  "pt": "Ver atualizações no GitHub"
+ },
+ {
+  "en": "Initializing…",
+  "pt": "Inicializando…"
+ },
+ {
+  "en": "Prepare Shaders",
+  "pt": "Preparar shaders"
+ },
+ {
+  "en": "Copy CSS Tokens",
+  "pt": "Copiar tokens CSS"
+ },
+ {
+  "en": "1 level down",
+  "pt": "1 nível abaixo"
+ },
+ {
+  "en": "Less delay between the controller or mouse and the screen: AMD's driver holds the game just before it reads the input. Stands aside with frame generation. Needs Adrenalin 24 or newer.",
+  "pt": "Menos atraso entre o controle ou o mouse e a tela: o driver da AMD segura o jogo logo antes de ler a entrada. Fica de lado com geração de quadros. Precisa do Adrenalin 24 ou mais novo."
+ },
+ {
+  "en": "Desired frame rate",
+  "pt": "Taxa de quadros desejada"
+ },
+ {
+  "en": "A frame rate the title keeps beside the cap; no reader of it was found.",
+  "pt": "Uma taxa de quadros que o jogo guarda junto do limite; não foi encontrado nada que leia esse valor."
+ },
+ {
+  "en": "Sun shadow quality",
+  "pt": "Qualidade das sombras do sol"
+ },
+ {
+  "en": "Quality of the sun's shadows.",
+  "pt": "Qualidade das sombras do sol."
+ },
+ {
+  "en": "Global illumination quality",
+  "pt": "Qualidade da iluminação global"
+ },
+ {
+  "en": "Quality of the global illumination.",
+  "pt": "Qualidade da iluminação global."
+ },
+ {
+  "en": "Graphics quality preset",
+  "pt": "Predefinição de qualidade gráfica"
+ },
+ {
+  "en": "The title's graphics preset number; no reader of it was found.",
+  "pt": "O número da predefinição gráfica do jogo; não foi encontrado nada que leia esse valor."
+ },
+ {
+  "en": "Lighting quality",
+  "pt": "Qualidade da iluminação"
+ },
+ {
+  "en": "Quality of the lighting.",
+  "pt": "Qualidade da iluminação."
+ },
+ {
+  "en": "Local shadow quality",
+  "pt": "Qualidade das sombras locais"
+ },
+ {
+  "en": "Quality of the shadows of local lights.",
+  "pt": "Qualidade das sombras das luzes locais."
+ },
+ {
+  "en": "Mirror quality",
+  "pt": "Qualidade dos espelhos"
+ },
+ {
+  "en": "Quality of mirror reflections.",
+  "pt": "Qualidade dos reflexos nos espelhos."
+ },
+ {
+  "en": "Particle quality",
+  "pt": "Qualidade das partículas"
+ },
+ {
+  "en": "Quality of particles.",
+  "pt": "Qualidade das partículas."
+ },
+ {
+  "en": "Reflection quality",
+  "pt": "Qualidade dos reflexos"
+ },
+ {
+  "en": "Quality of reflections.",
+  "pt": "Qualidade dos reflexos."
+ },
+ {
+  "en": "Subsurface scattering",
+  "pt": "Dispersão subsuperficial"
+ },
+ {
+  "en": "Quality of subsurface scattering (skin and the like).",
+  "pt": "Qualidade da dispersão subsuperficial (pele e afins)."
+ },
+ {
+  "en": "Tessellation",
+  "pt": "Tesselação"
+ },
+ {
+  "en": "Tessellation level.",
+  "pt": "Nível de tesselação."
+ },
+ {
+  "en": "Texture quality",
+  "pt": "Qualidade das texturas"
+ },
+ {
+  "en": "Texture quality; no reader of it was found.",
+  "pt": "Qualidade das texturas; não foi encontrado nada que leia esse valor."
+ },
+ {
+  "en": "Volumetrics quality",
+  "pt": "Qualidade dos volumétricos"
+ },
+ {
+  "en": "Quality of volumetric effects (fog, light shafts).",
+  "pt": "Qualidade dos efeitos volumétricos (neblina, feixes de luz)."
+ },
+ {
+  "en": "Water quality",
+  "pt": "Qualidade da água"
+ },
+ {
+  "en": "Quality of water.",
+  "pt": "Qualidade da água."
+ },
+ {
+  "en": "Asynchronous compute",
+  "pt": "Computação assíncrona"
+ },
+ {
+  "en": "Lets the title run work on its asynchronous compute queue.",
+  "pt": "Deixa o jogo rodar trabalho na fila de computação assíncrona."
+ },
+ {
+  "en": "Light through thin surfaces",
+  "pt": "Luz através de superfícies finas"
+ },
+ {
+  "en": "Quality of light through thin surfaces (leaves, cloth).",
+  "pt": "Qualidade da luz através de superfícies finas (folhas, tecido)."
+ },
+ {
+  "en": "Ray-tracing structure quality",
+  "pt": "Qualidade das estruturas de ray tracing"
+ },
+ {
+  "en": "Quality of the ray-tracing structures.",
+  "pt": "Qualidade das estruturas de ray tracing."
+ },
+ {
+  "en": "Damage models",
+  "pt": "Modelos de dano"
+ },
+ {
+  "en": "Damage models of vehicles and objects.",
+  "pt": "Modelos de dano de veículos e objetos."
+ },
+ {
+  "en": "Decal quality",
+  "pt": "Qualidade dos decalques"
+ },
+ {
+  "en": "Quality of decals.",
+  "pt": "Qualidade dos decalques."
+ },
+ {
+  "en": "Decoration texture shift",
+  "pt": "Redução das texturas de decoração"
+ },
+ {
+  "en": "Resolution of decoration textures, as a power-of-two shift down.",
+  "pt": "Resolução das texturas de decoração, como redução em potências de dois."
+ },
+ {
+  "en": "Deep surface quality",
+  "pt": "Qualidade das superfícies profundas"
+ },
+ {
+  "en": "Quality of deep surfaces (snow, mud, sand that deforms).",
+  "pt": "Qualidade das superfícies profundas (neve, lama, areia que se deforma)."
+ },
+ {
+  "en": "Sun screen-space shadows",
+  "pt": "Sombras do sol em screen-space"
+ },
+ {
+  "en": "Quality of the sun's screen-space shadows.",
+  "pt": "Qualidade das sombras do sol em screen-space."
+ },
+ {
+  "en": "Fur display quality",
+  "pt": "Qualidade da pelagem"
+ },
+ {
+  "en": "Quality of fur.",
+  "pt": "Qualidade da pelagem."
+ },
+ {
+  "en": "Grass detail distance",
+  "pt": "Distância de detalhe da grama"
+ },
+ {
+  "en": "Distance scale of grass detail.",
+  "pt": "Escala da distância de detalhe da grama."
+ },
+ {
+  "en": "Hair memory budget",
+  "pt": "Orçamento de memória do cabelo"
+ },
+ {
+  "en": "Memory budget of hair on the card.",
+  "pt": "Orçamento de memória do cabelo na placa."
+ },
+ {
+  "en": "Hair simulation quality",
+  "pt": "Qualidade da simulação de cabelo"
+ },
+ {
+  "en": "Quality of the hair simulation.",
+  "pt": "Qualidade da simulação de cabelo."
+ },
+ {
+  "en": "Object detail distance",
+  "pt": "Distância de detalhe dos objetos"
+ },
+ {
+  "en": "Distance scale of object detail.",
+  "pt": "Escala da distância de detalhe dos objetos."
+ },
+ {
+  "en": "Texture distance, all",
+  "pt": "Distância de texturas, todas"
+ },
+ {
+  "en": "Texture detail distance scale, all textures.",
+  "pt": "Escala da distância de detalhe das texturas, todas as texturas."
+ },
+ {
+  "en": "Texture distance, high mat.",
+  "pt": "Distância de texturas, mat. alto"
+ },
+ {
+  "en": "Texture detail distance scale, high-detail materials.",
+  "pt": "Escala da distância de detalhe das texturas, materiais de alto detalhe."
+ },
+ {
+  "en": "Texture distance, medium mat.",
+  "pt": "Distância de texturas, mat. médio"
+ },
+ {
+  "en": "Texture detail distance scale, medium-detail materials.",
+  "pt": "Escala da distância de detalhe das texturas, materiais de detalhe médio."
+ },
+ {
+  "en": "Texture distance, low mat.",
+  "pt": "Distância de texturas, mat. baixo"
+ },
+ {
+  "en": "Texture detail distance scale, low-detail materials.",
+  "pt": "Escala da distância de detalhe das texturas, materiais de baixo detalhe."
+ },
+ {
+  "en": "Texture distance, buildings",
+  "pt": "Distância de texturas, prédios"
+ },
+ {
+  "en": "Texture detail distance scale, buildings.",
+  "pt": "Escala da distância de detalhe das texturas, prédios."
+ },
+ {
+  "en": "Texture distance, objects",
+  "pt": "Distância de texturas, objetos"
+ },
+ {
+  "en": "Texture detail distance scale, objects.",
+  "pt": "Escala da distância de detalhe das texturas, objetos."
+ },
+ {
+  "en": "Texture distance, HD models",
+  "pt": "Distância de texturas, modelos HD"
+ },
+ {
+  "en": "Texture detail distance scale, high-detail models.",
+  "pt": "Escala da distância de detalhe das texturas, modelos de alto detalhe."
+ },
+ {
+  "en": "Texture distance, lone HD",
+  "pt": "Distância de texturas, HD avulsos"
+ },
+ {
+  "en": "Texture detail distance scale, high-detail models without a parent.",
+  "pt": "Escala da distância de detalhe das texturas, modelos de alto detalhe sem modelo pai."
+ },
+ {
+  "en": "Texture distance, distant",
+  "pt": "Distância de texturas, distantes"
+ },
+ {
+  "en": "Texture detail distance scale, distant models.",
+  "pt": "Escala da distância de detalhe das texturas, modelos distantes."
+ },
+ {
+  "en": "Texture distance, far 1",
+  "pt": "Distância de texturas, longe 1"
+ },
+ {
+  "en": "Texture detail distance scale, far models, level 1.",
+  "pt": "Escala da distância de detalhe das texturas, modelos afastados, nível 1."
+ },
+ {
+  "en": "Texture distance, far 2",
+  "pt": "Distância de texturas, longe 2"
+ },
+ {
+  "en": "Texture detail distance scale, far models, level 2.",
+  "pt": "Escala da distância de detalhe das texturas, modelos afastados, nível 2."
+ },
+ {
+  "en": "Texture distance, far 3",
+  "pt": "Distância de texturas, longe 3"
+ },
+ {
+  "en": "Texture detail distance scale, far models, level 3.",
+  "pt": "Escala da distância de detalhe das texturas, modelos afastados, nível 3."
+ },
+ {
+  "en": "Texture distance, far 4",
+  "pt": "Distância de texturas, longe 4"
+ },
+ {
+  "en": "Texture detail distance scale, far models, level 4.",
+  "pt": "Escala da distância de detalhe das texturas, modelos afastados, nível 4."
+ },
+ {
+  "en": "Small object cull size",
+  "pt": "Tamanho de descarte de objetos pequenos"
+ },
+ {
+  "en": "Size under which small objects are not drawn.",
+  "pt": "Tamanho abaixo do qual objetos pequenos não são desenhados."
+ },
+ {
+  "en": "Texture upgrades a frame",
+  "pt": "Melhorias de textura por quadro"
+ },
+ {
+  "en": "Texture detail upgrades the streamer makes a frame at most.",
+  "pt": "Máximo de melhorias de detalhe de textura que o streaming faz por quadro."
+ },
+ {
+  "en": "Texture streaming quality",
+  "pt": "Qualidade do streaming de texturas"
+ },
+ {
+  "en": "Quality of texture streaming.",
+  "pt": "Qualidade do streaming de texturas."
+ },
+ {
+  "en": "Lens flare resolution shift",
+  "pt": "Redução da resolução do lens flare"
+ },
+ {
+  "en": "Resolution of lens flares, as a power-of-two division of the screen.",
+  "pt": "Resolução do lens flare, como divisão da tela em potências de dois."
+ },
+ {
+  "en": "People texture limit",
+  "pt": "Limite de textura das pessoas"
+ },
+ {
+  "en": "Highest texture quality of people.",
+  "pt": "Qualidade máxima de textura das pessoas."
+ },
+ {
+  "en": "People props texture limit",
+  "pt": "Limite de textura dos acessórios das pessoas"
+ },
+ {
+  "en": "Highest texture quality of people's props.",
+  "pt": "Qualidade máxima de textura dos acessórios das pessoas."
+ },
+ {
+  "en": "Parallax occlusion quality",
+  "pt": "Qualidade da oclusão por paralaxe"
+ },
+ {
+  "en": "Quality of parallax occlusion mapping.",
+  "pt": "Qualidade do mapeamento de oclusão por paralaxe."
+ },
+ {
+  "en": "Ray-traced sun shadows",
+  "pt": "Sombras do sol com ray tracing"
+ },
+ {
+  "en": "Ray-traced shadows of the sun.",
+  "pt": "Sombras do sol com ray tracing."
+ },
+ {
+  "en": "Ray-traced local shadows",
+  "pt": "Sombras locais com ray tracing"
+ },
+ {
+  "en": "Ray-traced shadows of local lights.",
+  "pt": "Sombras das luzes locais com ray tracing."
+ },
+ {
+  "en": "Ray-traced distant lights",
+  "pt": "Luzes distantes com ray tracing"
+ },
+ {
+  "en": "Ray-traced shadows of distant lights.",
+  "pt": "Sombras das luzes distantes com ray tracing."
+ },
+ {
+  "en": "Ray-traced moving shadows",
+  "pt": "Sombras em movimento com ray tracing"
+ },
+ {
+  "en": "Ray-traced shadows of moving objects.",
+  "pt": "Sombras de objetos em movimento com ray tracing."
+ },
+ {
+  "en": "See-through shadow quality",
+  "pt": "Qualidade das sombras de transparências"
+ },
+ {
+  "en": "Quality of shadows of see-through surfaces.",
+  "pt": "Qualidade das sombras de superfícies transparentes."
+ },
+ {
+  "en": "Tinted see-through shadows",
+  "pt": "Sombras coloridas de transparências"
+ },
+ {
+  "en": "Tinted shadows of see-through surfaces.",
+  "pt": "Sombras coloridas de superfícies transparentes."
+ },
+ {
+  "en": "Grass shadows",
+  "pt": "Sombras da grama"
+ },
+ {
+  "en": "Quality of grass shadows.",
+  "pt": "Qualidade das sombras da grama."
+ },
+ {
+  "en": "Long shadows",
+  "pt": "Sombras longas"
+ },
+ {
+  "en": "Long shadows.",
+  "pt": "Sombras longas."
+ },
+ {
+  "en": "Particle shadows",
+  "pt": "Sombras de partículas"
+ },
+ {
+  "en": "Shadows of particles.",
+  "pt": "Sombras das partículas."
+ },
+ {
+  "en": "Soft shadows",
+  "pt": "Sombras suaves"
+ },
+ {
+  "en": "Soft shadows.",
+  "pt": "Sombras suaves."
+ },
+ {
+  "en": "Sharpening strength (adv.)",
+  "pt": "Força da nitidez (avanç.)"
+ },
+ {
+  "en": "A second sharpening strength, of the advanced part; no reader of it was found.",
+  "pt": "Uma segunda força de nitidez, da parte avançada; não foi encontrado nada que leia esse valor."
+ },
+ {
+  "en": "Screen-space samples",
+  "pt": "Amostras em screen-space"
+ },
+ {
+  "en": "Samples of the screen-space reflection and occlusion.",
+  "pt": "Amostras dos reflexos e da oclusão em screen-space."
+ },
+ {
+  "en": "Transfer queues",
+  "pt": "Filas de transferência"
+ },
+ {
+  "en": "Lets the title use its transfer queues.",
+  "pt": "Deixa o jogo usar as filas de transferência."
+ },
+ {
+  "en": "Tree quality",
+  "pt": "Qualidade das árvores"
+ },
+ {
+  "en": "Quality of trees.",
+  "pt": "Qualidade das árvores."
+ },
+ {
+  "en": "Tree tessellation",
+  "pt": "Tesselação das árvores"
+ },
+ {
+  "en": "Tessellation of trees.",
+  "pt": "Tesselação das árvores."
+ },
+ {
+  "en": "Imposter quality",
+  "pt": "Qualidade dos impostores"
+ },
+ {
+  "en": "Quality of imposters (flat stand-ins for distant objects).",
+  "pt": "Qualidade dos impostores (substitutos planos de objetos distantes)."
+ },
+ {
+  "en": "Vehicle detail bias",
+  "pt": "Viés de detalhe dos veículos"
+ },
+ {
+  "en": "Detail bias of vehicles.",
+  "pt": "Viés de detalhe dos veículos."
+ },
+ {
+  "en": "Vehicle texture limit",
+  "pt": "Limite de textura dos veículos"
+ },
+ {
+  "en": "Highest texture quality of vehicles.",
+  "pt": "Qualidade máxima de textura dos veículos."
+ },
+ {
+  "en": "High-detail vehicles",
+  "pt": "Veículos em alto detalhe"
+ },
+ {
+  "en": "Vehicles in high detail at once.",
+  "pt": "Veículos em alto detalhe ao mesmo tempo."
+ },
+ {
+  "en": "Volumetric lighting quality",
+  "pt": "Qualidade da iluminação volumétrica"
+ },
+ {
+  "en": "Quality of the lighting of volumetric effects.",
+  "pt": "Qualidade da iluminação dos efeitos volumétricos."
+ },
+ {
+  "en": "Volumetric full resolution",
+  "pt": "Volumétricos em resolução total"
+ },
+ {
+  "en": "Ray marching of volumetric effects at an unclamped resolution.",
+  "pt": "Ray marching dos efeitos volumétricos em resolução sem limite."
+ },
+ {
+  "en": "Water lighting quality",
+  "pt": "Qualidade da iluminação da água"
+ },
+ {
+  "en": "Quality of the lighting of water.",
+  "pt": "Qualidade da iluminação da água."
+ },
+ {
+  "en": "Water reflection width",
+  "pt": "Largura do reflexo da água"
+ },
+ {
+  "en": "Width of the water reflection.",
+  "pt": "Largura do reflexo da água."
+ },
+ {
+  "en": "Water reflection height",
+  "pt": "Altura do reflexo da água"
+ },
+ {
+  "en": "Height of the water reflection.",
+  "pt": "Altura do reflexo da água."
+ },
+ {
+  "en": "Water screen-space reflection",
+  "pt": "Reflexo em screen-space na água"
+ },
+ {
+  "en": "Screen-space reflections on water.",
+  "pt": "Reflexos em screen-space na água."
+ },
+ {
+  "en": "Water simulation quality",
+  "pt": "Qualidade da simulação da água"
+ },
+ {
+  "en": "Quality of the water simulation.",
+  "pt": "Qualidade da simulação da água."
+ },
+ {
+  "en": "Water wave simulation",
+  "pt": "Simulação de ondas da água"
+ },
+ {
+  "en": "Quality of the water surface wave simulation.",
+  "pt": "Qualidade da simulação de ondas na superfície da água."
+ },
+ {
+  "en": "Water tessellation",
+  "pt": "Tesselação da água"
+ },
+ {
+  "en": "Tessellation of water.",
+  "pt": "Tesselação da água."
+ },
+ {
+  "en": "Weapon texture limit",
+  "pt": "Limite de textura das armas"
+ },
+ {
+  "en": "Highest texture quality of weapons.",
+  "pt": "Qualidade máxima de textura das armas."
+ },
+ {
+  "en": "Height-map shadow quality",
+  "pt": "Qualidade das sombras do mapa de altura"
+ },
+ {
+  "en": "Quality of the world height-map shadows.",
+  "pt": "Qualidade das sombras do mapa de altura do mundo."
+ },
+ {
+  "en": "Map multisampling",
+  "pt": "Multisampling do mapa"
+ },
+ {
+  "en": "Multisampling of the map.",
+  "pt": "Multisampling do mapa."
+ },
+ {
+  "en": "Variable-rate shading",
+  "pt": "Sombreamento de taxa variável"
+ },
+ {
+  "en": "Variable-rate shading.",
+  "pt": "Sombreamento de taxa variável."
+ },
+ {
+  "en": "Time-of-day quality",
+  "pt": "Qualidade da hora do dia"
+ },
+ {
+  "en": "Quality of the time-of-day effects.",
+  "pt": "Qualidade dos efeitos de hora do dia."
+ },
+ {
+  "en": "Texture level bias",
+  "pt": "Viés de nível de textura"
+ },
+ {
+  "en": "Texture level bias added by hand (below 0 sharper, above 0 blurrier).",
+  "pt": "Viés de nível de textura definido à mão (abaixo de 0 mais nítido, acima de 0 mais borrado)."
+ },
+ {
+  "en": "Frame-rate cap",
+  "pt": "Limite de FPS"
+ },
+ {
+  "en": "Key binding cannot be empty",
+  "pt": "O atalho não pode ficar vazio"
+ },
+ {
+  "en": "Stick sensitivity must be between 0.005 and 5.0",
+  "pt": "A sensibilidade do analógico deve estar entre 0.005 e 5.0"
+ },
+ {
+  "en": "1:1 Aim sensitivity must be between 0.00005 and 0.05",
+  "pt": "A sensibilidade da mira 1:1 deve estar entre 0.00005 e 0.05"
+ },
+ {
+  "en": "Sprint mode must be click, hold, tap, or holda",
+  "pt": "O modo de corrida deve ser click, hold, tap ou holda"
+ },
+ {
+  "en": "Prompts must be auto, keys, xbox, or playstation",
+  "pt": "As indicações de botões devem ser auto, keys, xbox ou playstation"
+ },
+ {
+  "en": "Vehicle auto-center must be auto, off, or on",
+  "pt": "A centralização automática do veículo deve ser auto, off ou on"
+ },
+ {
+  "en": "Reading sherex-compat.json",
+  "pt": "Lendo sherex-compat.json"
+ },
+ {
+  "en": "Downloading sherex-compat.json",
+  "pt": "Baixando sherex-compat.json"
+ },
+ {
+  "en": "sherex-compat.json is too large",
+  "pt": "sherex-compat.json é grande demais"
+ },
+ {
+  "en": "Choose a supported resolution",
+  "pt": "Escolha uma resolução suportada"
+ },
+ {
+  "en": "Mip bias must be a finite number",
+  "pt": "O mip bias deve ser um número finito"
+ },
+ {
+  "en": "Subrender workers must be between 5 and 8",
+  "pt": "Os workers de sub-renderização devem estar entre 5 e 8"
+ },
+ {
+  "en": "DirectStorage cache cap is too large",
+  "pt": "O limite do cache DirectStorage é grande demais"
+ },
+ {
+  "en": "Choose an absolute path",
+  "pt": "Escolha um caminho absoluto"
+ },
+ {
+  "en": "This drive does not exist",
+  "pt": "Esta unidade não existe"
+ },
+ {
+  "en": "Choose a folder outside the LARP source tree",
+  "pt": "Escolha uma pasta fora da árvore de código do LARP"
+ },
+ {
+  "en": "Select the VODKA executable (vodka.exe)",
+  "pt": "Selecione o executável do VODKA (vodka.exe)"
+ },
+ {
+  "en": "That is the launcher itself (vodka-launcher.exe). Select vodka.exe instead.",
+  "pt": "Esse é o próprio launcher (vodka-launcher.exe). Selecione o vodka.exe."
+ },
+ {
+  "en": "Select a shader replacement folder",
+  "pt": "Selecione uma pasta de substituição de shaders"
+ },
+ {
+  "en": "Unknown path field",
+  "pt": "Campo de caminho desconhecido"
+ },
+ {
+  "en": "Reading the session log",
+  "pt": "Lendo o log da sessão"
+ },
+ {
+  "en": "Sending the log",
+  "pt": "Enviando o log"
+ },
+ {
+  "en": "An installation is already in progress",
+  "pt": "Já há uma instalação em andamento"
+ },
+ {
+  "en": "Stop the current LARP operation before installing runtimes",
+  "pt": "Pare a operação atual do LARP antes de instalar runtimes"
+ },
+ {
+  "en": "Another installation or update is already in progress",
+  "pt": "Outra instalação ou atualização já está em andamento"
+ },
+ {
+  "en": "Stop VODKA before installing an update",
+  "pt": "Pare o VODKA antes de instalar uma atualização"
+ },
+ {
+  "en": "Creating the save library",
+  "pt": "Criando a biblioteca de saves"
+ },
+ {
+  "en": "The Windows folder could not be located",
+  "pt": "Não foi possível localizar a pasta do Windows"
+ },
+ {
+  "en": "Opening the folder",
+  "pt": "Abrindo a pasta"
+ },
+ {
+  "en": "Unknown link",
+  "pt": "Link desconhecido"
+ },
+ {
+  "en": "Opening the link in your browser",
+  "pt": "Abrindo o link no navegador"
+ },
+ {
+  "en": "Creating the logs folder",
+  "pt": "Criando a pasta de logs"
+ },
+ {
+  "en": "Opening the logs folder",
+  "pt": "Abrindo a pasta de logs"
+ },
+ {
+  "en": "Starting PowerShell",
+  "pt": "Iniciando o PowerShell"
+ },
+ {
+  "en": "The change was not made (administrator approval canceled or failed).",
+  "pt": "A alteração não foi feita (a aprovação de administrador foi cancelada ou falhou)."
+ },
+ {
+  "en": "The NVIDIA profile was not applied (administrator approval canceled or failed).",
+  "pt": "O perfil NVIDIA não foi aplicado (a aprovação de administrador foi cancelada ou falhou)."
+ },
+ {
+  "en": "Windows refused the GPU preference.",
+  "pt": "O Windows recusou a preferência de GPU."
+ },
+ {
+  "en": "Could not find the shader-replace folder to clean.",
+  "pt": "Não foi possível encontrar a pasta shader-replace para limpar."
+ },
+ {
+  "en": "Applying NVIDIA driver shader profile (UAC prompt)…",
+  "pt": "Aplicando o perfil de shaders do driver NVIDIA (pedido do UAC)…"
+ },
+ {
+  "en": "NVIDIA driver shader heap profile needs one-time administrator approval.",
+  "pt": "O perfil de heap de shaders do driver NVIDIA precisa de aprovação de administrador uma única vez."
+ },
+ {
+  "en": "NVIDIA driver shader heap profile applied.",
+  "pt": "Perfil de heap de shaders do driver NVIDIA aplicado."
+ },
+ {
+  "en": "Skipped NVIDIA driver shader heap profile (elevation canceled or failed); continuing launch.",
+  "pt": "Perfil de heap de shaders do driver NVIDIA ignorado (elevação cancelada ou falhou); continuando a abertura."
+ },
+ {
+  "en": "The LARP executable needs a parent directory",
+  "pt": "O executável do LARP precisa de uma pasta pai"
+ },
+ {
+  "en": "VODKA Executable is set to vodka-launcher.exe (the launcher itself). Select vodka.exe in Settings -> Game & Paths.",
+  "pt": "O Executável do VODKA está definido como vodka-launcher.exe (o próprio launcher). Selecione o vodka.exe em Configurações -> Jogo e caminhos."
+ },
+ {
+  "en": "Creating the shader cache directory",
+  "pt": "Criando a pasta do cache de shaders"
+ },
+ {
+  "en": "Stopping vodka.exe",
+  "pt": "Parando o vodka.exe"
+ },
+ {
+  "en": "An operation is already running",
+  "pt": "Já há uma operação em andamento"
+ },
+ {
+  "en": "Applying NVIDIA shader profile (UAC prompt)…",
+  "pt": "Aplicando o perfil de shaders NVIDIA (pedido do UAC)…"
+ },
+ {
+  "en": "Translating shaders in compatibility mode",
+  "pt": "Traduzindo shaders no modo de compatibilidade"
+ },
+ {
+  "en": "This LARP build uses translate --pipelines. Compatibility mode reports shader and pipeline results, and may leave the gameplay cache unchanged.",
+  "pt": "Esta build do LARP usa translate --pipelines. O modo de compatibilidade mostra os resultados de shaders e pipelines, e pode deixar o cache de jogo sem mudanças."
+ },
+ {
+  "en": "Operation canceled",
+  "pt": "Operação cancelada"
+ },
+ {
+  "en": "Starting vodka.exe",
+  "pt": "Iniciando o vodka.exe"
+ },
+ {
+  "en": "Game running",
+  "pt": "Jogo em execução"
+ },
+ {
+  "en": "Applying NVIDIA shader profile",
+  "pt": "Aplicando o perfil de shaders NVIDIA"
+ },
+ {
+  "en": "Opening the runtime archive",
+  "pt": "Abrindo o pacote do runtime"
+ },
+ {
+  "en": "Unknown runtime package",
+  "pt": "Pacote de runtime desconhecido"
+ },
+ {
+  "en": "Choose at least one runtime file",
+  "pt": "Escolha pelo menos um arquivo de runtime"
+ },
+ {
+  "en": "Missing file name",
+  "pt": "Nome de arquivo ausente"
+ },
+ {
+  "en": "This is already the save in use.",
+  "pt": "Este já é o save em uso."
+ },
+ {
+  "en": "Keeping the current save in the library",
+  "pt": "Guardando o save atual na biblioteca"
+ },
+ {
+  "en": "The current save is in use; close the game and try again",
+  "pt": "O save atual está em uso; feche o jogo e tente de novo"
+ },
+ {
+  "en": "Putting the save in place",
+  "pt": "Colocando o save no lugar"
+ },
+ {
+  "en": "Destination has no parent directory",
+  "pt": "O destino não tem pasta pai"
+ },
+ {
+  "en": "Opening the latest release page",
+  "pt": "Abrindo a página da última release"
+ },
+ {
+  "en": "The latest release page did not redirect to a release",
+  "pt": "A página da última release não redirecionou para uma release"
+ },
+ {
+  "en": "No release tag in the latest release page's redirect",
+  "pt": "Sem tag de release no redirecionamento da página da última release"
+ },
+ {
+  "en": "Release is missing Sherex-AMD-<version>-win64.zip",
+  "pt": "A release não tem o Sherex-AMD-<version>-win64.zip"
+ },
+ {
+  "en": "Refusing download from an unknown host",
+  "pt": "Download recusado: host desconhecido"
+ },
+ {
+  "en": "Release is missing SHA256SUMS.txt — cannot verify update integrity",
+  "pt": "A release não tem o SHA256SUMS.txt — não dá para verificar a integridade da atualização"
+ },
+ {
+  "en": "Refusing checksums from an unknown host",
+  "pt": "Checksums recusados: host desconhecido"
+ },
+ {
+  "en": "Downloading SHA256SUMS.txt",
+  "pt": "Baixando SHA256SUMS.txt"
+ },
+ {
+  "en": "Reading SHA256SUMS.txt",
+  "pt": "Lendo SHA256SUMS.txt"
+ },
+ {
+  "en": "Update archive exceeds size limit",
+  "pt": "O pacote da atualização excede o limite de tamanho"
+ },
+ {
+  "en": "Creating temporary download file",
+  "pt": "Criando arquivo temporário de download"
+ },
+ {
+  "en": "Reading update archive",
+  "pt": "Lendo o pacote da atualização"
+ },
+ {
+  "en": "Update archive exceeded size limit",
+  "pt": "O pacote da atualização excedeu o limite de tamanho"
+ },
+ {
+  "en": "Writing update archive",
+  "pt": "Gravando o pacote da atualização"
+ },
+ {
+  "en": "Flushing update archive",
+  "pt": "Finalizando a gravação do pacote da atualização"
+ },
+ {
+  "en": "Missing destination parent directory",
+  "pt": "Pasta pai do destino ausente"
+ },
+ {
+  "en": "Current launcher path has no parent directory",
+  "pt": "O caminho atual do launcher não tem pasta pai"
+ },
+ {
+  "en": "Opening downloaded ZIP archive",
+  "pt": "Abrindo o arquivo ZIP baixado"
+ },
+ {
+  "en": "Reading ZIP entry",
+  "pt": "Lendo item do ZIP"
+ },
+ {
+  "en": "Downloaded release archive contained no Sherex AMD files",
+  "pt": "O pacote baixado da release não tinha arquivos do Sherex AMD"
+ },
+ {
+  "en": "Locating current launcher executable",
+  "pt": "Localizando o executável atual do launcher"
+ },
+ {
+  "en": "Could not determine the Sherex AMD install directory",
+  "pt": "Não foi possível determinar a pasta de instalação do Sherex AMD"
+ },
+ {
+  "en": "Reopening downloaded update archive",
+  "pt": "Reabrindo o pacote de atualização baixado"
+ },
+ {
+  "en": "Filter advanced &amp; engine settings…",
+  "pt": "Filtrar configurações avançadas &amp; do motor…"
+ },
+ {
+  "en": "Saves from any version are rewritten in the layout this port reads, so old saves load too.",
+  "pt": "Saves de qualquer versão são reescritos no formato que este port lê, então saves antigos também carregam."
+ },
+ {
+  "en": "You are on Sherex RDNA, the version for older AMD cards (RX 5000, RX 580 and older). It updates only to Sherex RDNA releases.",
+  "pt": "Você está no Sherex RDNA, a versão para placas AMD mais antigas (RX 5000, RX 580 e anteriores). Ele só atualiza para versões do Sherex RDNA."
+ },
+ {
+  "en": "Your card is an older AMD one: Sherex RDNA is the version to install for it (in test). Pick it below; it is never installed by itself.",
+  "pt": "Sua placa é uma AMD mais antiga: o Sherex RDNA é a versão certa para ela (em teste). Escolha abaixo; ele nunca é instalado sozinho."
+ },
+ {
+  "en": "Any version can be installed, older ones too: checked by SHA-256, your settings, saves and cache stay. Test versions are marked.",
+  "pt": "Qualquer versão pode ser instalada, inclusive as antigas: conferida por SHA-256, suas configurações, saves e cache ficam. As versões de teste estão marcadas."
+ },
+ {
+  "en": "Test: test versions (the newest changes, still being tried) are offered too. Stable: only the main versions.",
+  "pt": "Teste: as versões de teste (as mudanças mais novas, ainda sendo testadas) também aparecem. Estável: só as versões principais."
+ },
+ {
+  "en": "Series S uses less VRAM and hits 60 FPS more easily; Series X uses higher console presets.",
+  "pt": "O Series S usa menos VRAM e chega a 60 FPS com mais facilidade; o Series X usa predefinições de console mais altas."
+ },
+ {
+  "en": "Plays the game's PS5 haptic effects on the controller's actuators. USB cable only; the controller speaker stays silent.",
+  "pt": "Reproduz os efeitos hápticos de PS5 do jogo nos atuadores do controle. Só com cabo USB; o alto-falante do controle fica mudo."
+ },
+ {
+  "en": "Plays the game\\'s PS5 haptic effects on the controller\\'s actuators. USB cable only; the controller speaker stays silent.",
+  "pt": "Reproduz os efeitos hápticos de PS5 do jogo nos atuadores do controle. Só com cabo USB; o alto-falante do controle fica mudo."
+ },
+ {
+  "en": "Command recording threads (valid range: 5–8; runtime clamps outside this range).",
+  "pt": "Threads de gravação de comandos (faixa válida: 5–8; o runtime limita valores fora dessa faixa)."
+ },
+ {
+  "en": "Hardware INT8 Tensor Core kernels for DLSS SR & Ray Reconstruction on RTX 20/30 GPUs (dlssg_sm86). Auto accelerates RR (all modes) & SR Performance/Ultra Perf; Preset M/L forces INT8 on all quality modes including Quality. With the MFG Unlocker on, the INT8 package does DLSS frame generation itself and the Unlocker is not loaded (the two crash together).",
+  "pt": "Kernels INT8 por hardware nos Tensor Cores para DLSS SR e Ray Reconstruction em GPUs RTX 20/30 (dlssg_sm86). Automático acelera o RR (todos os modos) e o SR Desempenho/Ultra desempenho; Preset M/L força INT8 em todos os modos de qualidade, inclusive Qualidade. Com o MFG Unlocker ligado, o pacote INT8 faz a geração de quadros DLSS sozinho e o Unlocker não é carregado (os dois juntos crasham)."
+ },
+ {
+  "en": "Car handbrake while driving; Space stays Jump on foot and boats.",
+  "pt": "Freio de mão do carro ao dirigir; Espaço continua sendo Pular a pé e em barcos."
+ },
+ {
+  "en": "Hold Shift to run/sprint on Classic scheme; Enter confirms menus.",
+  "pt": "Segure Shift para correr no esquema Clássico; Enter confirma nos menus."
+ },
+ {
+  "en": "Hold Tab for Weapon Wheel (mouse selects; scroll cycles items).",
+  "pt": "Segure Tab para a roda de armas (o mouse seleciona; a rolagem alterna os itens)."
+ },
+ {
+  "en": "HDR10 output (BT.2020 PQ). Requires Windows HDR enabled on an HDR display; falls back cleanly to SDR otherwise (applies on next launch).",
+  "pt": "Saída HDR10 (BT.2020 PQ). Requer o HDR do Windows ativado numa tela HDR; senão, volta para SDR sem problemas (vale na próxima abertura)."
+ },
+ {
+  "en": "Higher quality renders more native pixels; Performance gives more FPS. Native / DLAA renders at full resolution for the best image (Series X only, needs the most VRAM).",
+  "pt": "Mais qualidade renderiza mais pixels nativos; Desempenho dá mais FPS. Nativo / DLAA renderiza em resolução total para a melhor imagem (só no Series X, exige mais VRAM)."
+ },
+ {
+  "en": "DLSS sharpening filter: RCAS prevents halos and damps RT grain (default); CAS adds extra micro-contrast pop.",
+  "pt": "Filtro de nitidez do DLSS: RCAS evita halos e suaviza o granulado do RT (padrão); CAS dá um realce extra de microcontraste."
+ },
+ {
+  "en": "Inserts generated frames between rendered frames for smoother motion (FSR is 2×; XeSS is 2× on NVIDIA/AMD and up to 4× on Intel Arc).",
+  "pt": "Insere quadros gerados entre os quadros renderizados para um movimento mais suave (FSR é 2×; XeSS é 2× na NVIDIA/AMD e até 4× na Intel Arc)."
+ },
+ {
+  "en": "DLSS uses NVIDIA Streamline (2×–4×); FSR works on any GPU (2×); XeSS runs at 2× on NVIDIA/AMD and 2×–4× on Intel Arc.",
+  "pt": "DLSS usa o NVIDIA Streamline (2×–4×); FSR funciona em qualquer GPU (2×); XeSS roda em 2× na NVIDIA/AMD e 2×–4× na Intel Arc."
+ },
+ {
+  "en": "Experimental. Off removes corner darkening; uses translated composite shader on next launch.",
+  "pt": "Experimental. Desligado remove o escurecimento dos cantos; usa o shader de composição traduzido na próxima abertura."
+ },
+ {
+  "en": "Experimental (partial). Off removes dark top/bottom/side screen gradients; re-enable if blocky artifacts appear.",
+  "pt": "Experimental (parcial). Desligado remove os degradês escuros no topo/base/laterais da tela; ligue de novo se aparecerem artefatos em blocos."
+ },
+ {
+  "en": "How far objects and grass are drawn. Below 100% cuts CPU draw calls in the city; changes apply live.",
+  "pt": "Até que distância objetos e grama são desenhados. Abaixo de 100% corta draw calls da CPU na cidade; as mudanças valem na hora."
+ },
+ {
+  "en": "How many pedestrians spawn. Lower cuts CPU AI and draw load; changes apply live.",
+  "pt": "Quantos pedestres aparecem. Menos pedestres corta a carga de IA e desenho na CPU; as mudanças valem na hora."
+ },
+ {
+  "en": "How many road and parked vehicles spawn. Lower cuts CPU simulation and draw load; changes apply live.",
+  "pt": "Quantos veículos na rua e estacionados aparecem. Menos veículos corta a carga de simulação e desenho na CPU; as mudanças valem na hora."
+ }
+]
