@@ -4082,7 +4082,8 @@ async function openRuntimeFolderDialog(pkgId: string): Promise<void> {
  * ============================================================================ */
 
 function setLaunchOptionValue(key: keyof LaunchOptions, value: string | boolean | number | null): void {
-  if (['resolution', 'ultrawide', 'rtOff', 'useMfgUnlocker', 'xemfgNvidia'].includes(key)) config.launch.sherexCustom = true
+  // Sherex AMD: "Luzes Sherex" (rtOff) is the player's choice in either profile: turning it on keeps "Padrão Sherex".
+  if (['resolution', 'ultrawide', 'useMfgUnlocker', 'xemfgNvidia'].includes(key)) config.launch.sherexCustom = true
   Object.assign(config.launch, { [key]: value })
   if (key === 'console') dropNativeOnSeriesS()
   const field = launchFields.find(f => f.key === key)

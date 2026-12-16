@@ -651,7 +651,7 @@ fn effective_profile(config: &Config) -> Config {
     let launch = &mut result.launch;
     if !launch.sherex_custom {
         launch.resolution = "1920x1080".into();
-        launch.rt_off = false;
+        // `rt_off` is "Luzes Sherex" now: the player's choice in either profile, not a profile setting.
         launch.ultrawide = false;
         launch.use_mfg_unlocker = false;
         launch.xemfg_nvidia = false;
@@ -665,7 +665,8 @@ fn sherex_profile_defaults_and_round_trip() {
     assert!(!Config::default().launch.sherex_custom);
     let standard = effective_profile(&old);
     assert_eq!(standard.launch.resolution, "1920x1080");
-    assert!(!standard.launch.rt_off && !standard.launch.use_mfg_unlocker);
+    // "Luzes Sherex" (rt_off) stays the player's choice in the standard profile; the MFG unlocker does not.
+    assert!(standard.launch.rt_off && !standard.launch.use_mfg_unlocker);
     old.launch.sherex_custom = true;
     let restored: Config = serde_json::from_str(&serde_json::to_string(&old).unwrap()).unwrap();
     assert_eq!(effective_profile(&restored), old);
