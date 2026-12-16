@@ -930,8 +930,15 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
         child.env("LARP_OWNED", owned.join(","));
     }
 
+    // Sherex AMD 2.5.28: "Luzes Sherex" / "Sherex Light" (the old "Desativar ray tracing") turns on the own
+    // lighting in place of ray tracing: no BVH builds (the far-triangle stand-in), the own-lighting shaders
+    // beside the executable (`shader-replace-own-lighting`) and the engine's light passes (`crate::ambient`:
+    // the indirect light traced on the screen), at the interior level the owner set (2.0).
+    if launch.rt_off {
+        child.env("LARP_LIGHTING", "own").env("LARP_AMBIENT", "1").env("LARP_AMBIENT_LEVEL", "2.0");
+    }
     child
-        // Sherex AMD: "Desativar ray tracing" traces against an empty structure (no BVH builds, no
+        // Sherex AMD: with "Luzes Sherex" rays trace against the far-triangle structure (no BVH builds, no
         // structure memory on the card: 600-960 MB on 8 GB).
         .env("LARP_RT", if launch.rt_off { "off" } else { "hardware" })
         .env(

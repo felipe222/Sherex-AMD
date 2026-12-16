@@ -281,8 +281,8 @@ export const launchFields: LaunchFieldMeta[] = [
   },
   {
     key: 'rtOff',
-    label: 'Desativar ray tracing (experimental)',
-    description: 'EXPERIMENTAL: desliga o ray tracing no jogo inteiro. O motor não monta as estruturas de raios e libera de 600 a 960 MB da placa, o que dá mais FPS em placas de 8 GB. As opções de ray tracing do F10 vão para o mínimo, e a luz e as sombras ficam bem mais simples. Na 1.15.28 algumas placas AMD travaram com isso; a 1.16.28 traz um conserto que rodou sem travar numa RX 6600, mas ainda em teste. Se a tela congelar ou o jogo cair, reinicie o PC e desligue esta opção. Vem desligada, e ao religar o ray tracing as suas configurações de antes voltam. Vale na próxima vez que o jogo abrir.',
+    label: 'Luzes Sherex',
+    description: 'Liga a iluminação própria do Sherex no lugar do ray tracing: o motor não monta as estruturas de raios (libera de 600 a 960 MB da placa) e a luz indireta, as sombras e os reflexos passam a ser feitos pelo Sherex (a luz traçada na tela, as sombras de contato e os reflexos dos interiores). Enquanto estiver ligada, as opções de ray tracing do F10 ficam no mínimo; ao desligar, o ray tracing e as suas configurações de antes voltam. No jogo: F3 troca o que fica ligado e F7/F9 baixam e sobem a luz dos interiores. Vale na próxima vez que o jogo abrir.',
     control: 'toggle',
   },
   {
