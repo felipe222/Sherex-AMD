@@ -1237,7 +1237,7 @@ pub const SETTINGS: &[Setting] = &[
         key: "luz_memoria_orcamento",
         page: Page::Picture,
         label: "Orcamento da memoria (MB)",
-        about: "Quanto da placa a memoria de luz reserva (4 grades; mais: cubos que alcancam mais longe). 150 MB: ate ~900 m.",
+        about: "Quanto da placa a memoria de luz reserva (4 grades; mais: cubos que alcancam mais longe). 150 MB: ate ~770 m.",
         target: Target::SherexLight(29),
         choices: &[c("25", 25.0), c("50", 50.0), c("100", 100.0), c("150", 150.0), c("250", 250.0), c("400", 400.0)],
         when: When::Start("a memoria de luz e reservada uma vez, ao abrir"),

@@ -47,7 +47,7 @@ const PROBETRACE: &[u8] = include_bytes!("ambient/probetrace.dxil");
 /// Depois dele, a grade da luz da cena (`ambient/radiance.hlsl`, 48x27 x 16 bytes) e os três bancos da média dela.
 /// E o que o traçado na tela lê (`ambient/cam.hlsli`): a câmera, a profundidade e a cor da tela em 320x180, os contadores.
 /// Os contadores do traçado acabam em 1_518_768; depois, a memória de luz (`ambient/cam.hlsli`): 4 grades de N^3
-/// cubos de 16 bytes, N pelo orçamento `LARP_AMBIENT_MEMORY_MB` (150 MB: N = 132), lido uma vez ao abrir.
+/// cubos de 32 bytes (a cor e a soma do quadro), N pelo orçamento `LARP_AMBIENT_MEMORY_MB` (150 MB: N = 107), lido uma vez ao abrir.
 const MEMORY_AT: u64 = 1_518_736 + 32;
 const MEMORY_LEVELS: u32 = 4;
 
@@ -56,13 +56,13 @@ fn memory_side() -> u32 {
     static SIDE: OnceLock<u32> = OnceLock::new();
     *SIDE.get_or_init(|| {
         let bytes = f64::from(number("LARP_AMBIENT_MEMORY_MB", 150.0).clamp(10.0, 600.0)) * 1024.0 * 1024.0;
-        ((bytes / f64::from(MEMORY_LEVELS * 16)).cbrt().floor() as u32).clamp(32, 200)
+        ((bytes / f64::from(MEMORY_LEVELS * 32)).cbrt().floor() as u32).clamp(32, 160)
     })
 }
 
 fn stats_bytes() -> u64 {
     let n = u64::from(memory_side());
-    MEMORY_AT + u64::from(MEMORY_LEVELS) * n * n * n * 16
+    MEMORY_AT + u64::from(MEMORY_LEVELS) * n * n * n * 32
 }
 
 /// O papel de um programa do jogo nisto.
@@ -908,14 +908,17 @@ pub(crate) fn after(list: &HostList, b: &Bound, shifts: u64) -> bool {
     }
     // A memória de luz: antes do traçado, os 320x180 pixels guardados vão para os cubos do mundo (bit 0).
     if matches!(b.role, Role::ProbeMiss) && set[10] & 6 != 0 {
-        let mut fill = set;
-        fill[10] |= 1;
-        // SAFETY: como abaixo.
-        unsafe {
-            l.SetComputeRoot32BitConstants(0, 16, fill.as_ptr().cast(), 0);
-            l.Dispatch(320 * 180 / 64, 1, 1);
+        // Dois despachos: a soma da cor dos pixels de cada cubo, e depois a média dela na cor do cubo (bit 31).
+        for resolve in [0u32, 1 << 31] {
+            let mut fill = set;
+            fill[10] |= 1 | resolve;
+            // SAFETY: como abaixo.
+            unsafe {
+                l.SetComputeRoot32BitConstants(0, 16, fill.as_ptr().cast(), 0);
+                l.Dispatch(320 * 180 / 64, 1, 1);
+            }
+            uav_barrier(list);
         }
-        uav_barrier(list);
     }
     // SAFETY: a lista e o que está posto, acima.
     unsafe {
@@ -939,7 +942,7 @@ pub(crate) fn after(list: &HostList, b: &Bound, shifts: u64) -> bool {
 fn memory_flags() -> u32 {
     let mode = (number("LARP_AMBIENT_MEMORY", 1.0).round() as u32).min(2);
     let steps = number("LARP_AMBIENT_MEMORY_STEPS", 24.0).clamp(4.0, 128.0) as u32;
-    let frames = (number("LARP_AMBIENT_MEMORY_SECONDS", 4.0) * 30.0).clamp(1.0, 65535.0) as u32;
+    let frames = (number("LARP_AMBIENT_MEMORY_SECONDS", 4.0) * 30.0).clamp(1.0, 32767.0) as u32;
     let jitter = u32::from(number("LARP_AMBIENT_TRACE_JITTER", 1.0) > 0.0);
     let near = u32::from(number("LARP_AMBIENT_TRACE_NEAR", 1.0) > 0.0);
     let seen = (number("LARP_AMBIENT_MEMORY_SEEN", 1.0).round() as u32).clamp(1, 8) - 1;

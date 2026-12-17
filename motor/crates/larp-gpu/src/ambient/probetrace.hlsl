@@ -37,7 +37,8 @@ cbuffer Set : register(b0) {
     float knee;       // o joelho do brilho do raio, em múltiplos da referência (2: painel F10)
     uint flags;       // bit 0: este despacho enche a memória; bits 1-2: a memória (0 sem, 1 depois da tela, 2 só ela);
                       // bit 3: variação fixa por raio; bit 4: passos mais perto (s^2); bits 5-7: vezes vista - 1 para valer;
-                      // bits 8-15: passos do raio na memória; bits 16-31: quadros que um cubo vale sem ser visto
+                      // bits 8-15: passos do raio na memória; bits 16-30: quadros que um cubo vale sem ser visto;
+                      // bit 31: com o bit 0, o segundo despacho (a média de cada cubo entra na cor dele)
     float cell;       // o cubo da grade fina, em metros
     float blend;      // quanto da cor nova entra no cubo por quadro
     float thick_base; // até quanto atrás de uma superfície da tela o raio conta como acerto, perto (m)
@@ -132,7 +133,7 @@ uint cache_key(int3 c, uint lvl) {
 uint cache_at(int3 c, uint lvl) {
     int n = int(side());
     int3 m = ((c % n) + n) % n;
-    return CACHE_AT + (lvl * side() * side() * side() + uint((m.z * n + m.y) * n + m.x)) * 16u;
+    return CACHE_AT + (lvl * side() * side() * side() + uint((m.z * n + m.y) * n + m.x)) * 32u;
 }
 
 // O ponto do mundo `p` na tela do quadro guardado: uv e profundidade linear (z <= 0: atrás da câmera).
@@ -156,8 +157,11 @@ float3 radiance_then(float2 uv) {
     return unpack(stats.Load(RADMAP_AT + (q.y * LW + q.x) * 4u));
 }
 
-// Um pixel da tela guardada (320x180) nos cubos do mundo onde ele está, da grade que o tem até a mais grossa.
-void fill_memory(uint pix) {
+// Um pixel da tela guardada (320x180) nos cubos do mundo onde ele está, da grade que o tem até a mais grossa. Em dois
+// despachos: o primeiro soma a cor de todos os pixels de cada cubo; o segundo (`resolve`) põe a média na cor do cubo.
+// Antes o último pixel a gravar ganhava, e a cor de um cubo grande pulava a cada quadro entre o chão, a parede e o céu
+// (o pisca de longe, teste 104).
+void fill_memory(uint pix, bool resolve) {
     if (pix >= LW * LH) return;
     float z = asfloat(stats.Load(DEPTHMAP_AT + pix * 4u));
     if (!cam_ok1(z) || z <= 0.05 || z > 900.0) return;
@@ -167,22 +171,40 @@ void fill_memory(uint pix) {
     float2 ndc = (float2(pix % LW, pix / LW) + 0.5) / float2(LW, LH) * 2.0 - 1.0;
     float3 p = c.pos + c.right * (ndc.x * c.tan_x * z) - c.up * (ndc.y * c.tan_y * z) + c.fwd * z;
     if (!cam_ok3(p)) return;
-    uint forget = flags >> 16u;
+    uint forget = (flags >> 16u) & 0x7fffu;
+    uint3 add = uint3(min(col, 1024.0) * 256.0 + 0.5);
     for (uint l = level_at(length(p - gs_now.pos)); l < levels(); l++) {
         int3 cc = int3(floor(p / cell_of(l)));
         uint at = cache_at(cc, l);
+        uint ignored;
+        if (!resolve) {
+            stats.InterlockedAdd(at + 16u, add.r, ignored);
+            stats.InterlockedAdd(at + 20u, add.g, ignored);
+            stats.InterlockedAdd(at + 24u, add.b, ignored);
+            stats.InterlockedAdd(at + 28u, 1u, ignored);
+            continue;
+        }
+        // Só o primeiro pixel do cubo que chega aqui leva a soma (os outros acham zero).
+        uint n = 0u;
+        stats.InterlockedExchange(at + 28u, 0u, n);
+        if (n == 0u) continue;
+        uint3 sum;
+        stats.InterlockedExchange(at + 16u, 0u, sum.r);
+        stats.InterlockedExchange(at + 20u, 0u, sum.g);
+        stats.InterlockedExchange(at + 24u, 0u, sum.b);
+        float3 avg = float3(sum) / (256.0 * float(n));
         uint key = cache_key(cc, l);
         uint4 old = stats.Load4(at);
-        float3 now = col;
+        float3 now = avg;
         uint w = 1u;
         if (old.y == key && frame - old.z <= forget) {
             float3 was = unpack(old.x);
-            if (cam_ok3(was)) now = lerp(was, col, blend);
+            if (cam_ok3(was)) now = lerp(was, avg, blend);
             w = min((old.w & 255u) + 1u, 255u);
         }
         stats.Store4(at, uint4(pack(now), key, frame, w));
+        count(PCTR + 24u, true);
     }
-    count(PCTR + 24u, true);
 }
 
 [RootSignature(RS)]
@@ -236,7 +258,7 @@ void main(uint3 at : SV_DispatchThreadID, uint gi : SV_GroupIndex) {
     }
     GroupMemoryBarrierWithGroupSync();
     if ((flags & 1u) != 0u) {
-        if (gs_fresh != 0u) fill_memory(at.x);
+        if (gs_fresh != 0u) fill_memory(at.x, (flags >> 31u) != 0u);
         return;
     }
     uint ray = at.x;
@@ -311,7 +333,7 @@ void main(uint3 at : SV_DispatchThreadID, uint gi : SV_GroupIndex) {
         }
         if (!hit && mem != 0u && t_lost < max_dist) {
             uint m = clamp((flags >> 8u) & 255u, 4u, 128u);
-            uint forget = flags >> 16u;
+            uint forget = (flags >> 16u) & 0x7fffu;
             float t_from = max(t_lost, t_min + 1.5 * cell_of(level_at(length(p0 - c.pos))));
             for (uint i = 0u; i < m && t_from < max_dist; i++) {
                 float s = (float(i) + jitter) / float(m);
