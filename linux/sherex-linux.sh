@@ -16,6 +16,9 @@
 #   ./sherex-linux.sh --prepare                # prepara shaders (kind=shaders)
 #   ./sherex-linux.sh --dry-run                # gera plano --no-effects e mostra comando
 #   ./sherex-linux.sh --check-update           # verifica atualizacao no GitHub
+#   ./sherex-linux.sh --check-proton           # mostra a ultima versao do GE-Proton
+#   ./sherex-linux.sh --install-proton         # instala o GE-Proton recomendado
+#   ./sherex-linux.sh --no-proton-update       # pula a auto-instalacao do GE-Proton
 #   ./sherex-linux.sh --update [tag]           # instala atualizacao + limpa cache
 #   ./sherex-linux.sh --list-versions          # lista releases disponiveis (AMD/RDNA)
 #   ./sherex-linux.sh --no-update              # pula checagem automatica ao iniciar
@@ -218,6 +221,32 @@ expose_path() {
         *":$root:"*) ;;
         *) export PRESSURE_VESSEL_FILESYSTEMS_RW="${PRESSURE_VESSEL_FILESYSTEMS_RW:+$PRESSURE_VESSEL_FILESYSTEMS_RW:}$root" ;;
     esac
+}
+
+# GE-Proton sempre na ultima versao (linux-prefs.json: protonAutoUpdateLatest).
+# Fail-soft: sem rede/GitHub fora do ar, avisa e segue com o Proton ja
+# instalado; nunca impede jogar se ja houver um Proton valido. A GUI marca
+# SHEREX_PROTON_AUTO_DONE=1 quando ja garantiu a ultima versao na sessao.
+maybe_install_latest_proton() {
+    [[ "${SHEREX_PROTON_AUTO_DONE:-}" == "1" ]] && return 0
+    [[ "${NO_PROTON_UPDATE:-0}" == "1" ]] && return 0
+    [[ "$(read_pref_bool protonAutoUpdateLatest 0)" == "1" ]] || return 0
+    [[ -f "$UPDATER_HELPER" ]] || return 0
+    say "GE-Proton: verificando/instalando a ultima versao disponivel..."
+    local proton_json proton_path
+    if proton_json="$(run_updater install-proton --root "$HERE" --base "$BASE" \
+            --lang "$LANG_CODE" --timeout 20 --progress)"; then
+        proton_path="$(jq -r '.path // empty' <<<"$proton_json" 2>/dev/null || true)"
+        if [[ -n "$proton_path" && -x "$proton_path/proton" ]]; then
+            export PROTONPATH="$proton_path"
+            say "GE-Proton: usando $(basename -- "$proton_path") ($proton_path)"
+            return 0
+        fi
+        say "AVISO: instalador do GE-Proton nao confirmou um Proton valido; seguindo com o atual."
+    else
+        say "AVISO: nao consegui atualizar o GE-Proton agora (offline?); seguindo com o Proton ja instalado."
+    fi
+    return 0
 }
 
 find_proton() {
@@ -490,6 +519,11 @@ check_all() {
     local p; p="$(find_proton)" || die "nenhum Proton instalado (GE-Proton 11-16+ ou Proton Experimental)."
     say "proton:     $p"
     warn_if_old_proton "$p"
+    if [[ "$(read_pref_bool protonAutoUpdateLatest 0)" == "1" ]]; then
+        say "proton auto: sempre instalar a ultima versao (ligado)"
+    else
+        say "proton auto: desligado (botao 'Instalar GE-Proton recomendado' na GUI)"
+    fi
     local g; g="$(detect_game "$game_arg")" && say "jogo:       $g" || say "jogo:       NAO configurado (use --set-game)"
     if [[ -n "${g:-}" && -f "$CFG" ]]; then
         local gdir; gdir="$(dirname -- "$g")"
@@ -658,7 +692,7 @@ apply_sherex_2528_overrides() {
 }
 
 main() {
-    local MODE="run" GAME_ARG="" DRY=0 NOTAIL=0 NO_UPDATE=0
+    local MODE="run" GAME_ARG="" DRY=0 NOTAIL=0 NO_UPDATE=0 NO_PROTON_UPDATE=0
     local UPDATE_TAG="" LANG_CODE="" NOTIFY_OVERRIDE=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
@@ -667,6 +701,9 @@ main() {
             --check)           MODE="check"; shift ;;
             --prepare|--prepare-shaders) MODE="prepare"; shift ;;
             --check-update)    MODE="check_update"; shift ;;
+            --check-proton)    MODE="check_proton"; shift ;;
+            --install-proton)  MODE="install_proton"; shift ;;
+            --no-proton-update) NO_PROTON_UPDATE=1; shift ;;
             --update)
                 MODE="update"
                 if [[ -n ${2:-} && ${2:0:1} != "-" ]]; then
@@ -681,7 +718,7 @@ main() {
             --no-update)       NO_UPDATE=1; shift ;;
             --no-notify)       NOTIFY_OVERRIDE="0"; shift ;;
             --lang)            [[ -n ${2:-} ]] || die "use: --lang pt|en"; LANG_CODE="$2"; shift 2 ;;
-            -h|--help)         sed -n '2,28p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
+            -h|--help)         sed -n '2,31p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
             --)                shift; [[ $# -gt 0 ]] && { GAME_ARG="$1"; shift; } ;;
             -*)                die "opcao desconhecida: $1" ;;
             *)                 GAME_ARG="$1"; shift ;;
@@ -746,12 +783,30 @@ main() {
         exit $?
     fi
 
+    if [[ "$MODE" == "check_proton" ]]; then
+        run_updater install-proton --check --root "$HERE" --base "$BASE" \
+            --lang "$LANG_CODE" --timeout "${SHEREX_UPDATE_TIMEOUT:-15}" --progress
+        exit $?
+    fi
+
+    if [[ "$MODE" == "install_proton" ]]; then
+        run_updater install-proton --root "$HERE" --base "$BASE" \
+            --lang "$LANG_CODE" --timeout 20 --progress
+        exit $?
+    fi
+
     if [[ "$MODE" == "check" ]]; then
         check_all "$GAME_ARG"
         exit 0
     fi
 
-    local PROTON; PROTON="$(find_proton)" || die "nenhum Proton encontrado. Instale GE-Proton 11-16+ (Heroic > Gerenciador do Wine) ou Proton Experimental."
+    # Jogar/Preparar/Setup pelo CLI ou Heroic: com a opcao ligada, garante a
+    # ultima versao do GE-Proton antes de escolher o Proton (fail-soft).
+    if [[ "$DRY" -eq 0 ]]; then
+        maybe_install_latest_proton
+    fi
+
+    local PROTON; PROTON="$(find_proton)" || die "nenhum Proton encontrado. Rode '$SELF --install-proton' (GE-Proton recomendado), use o botao na GUI, ou instale GE-Proton 11-16+/Proton Experimental."
     warn_if_old_proton "$PROTON"
     export PROTONPATH="$PROTON"
     export WINEPREFIX="$PREFIX"

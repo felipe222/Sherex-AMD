@@ -3,7 +3,8 @@
 """
 Sherex AMD — Atualizador nativo Linux (Python 3 stdlib).
 
-Implementa os subcomandos `list-releases`, `check-update` e `update` com o mesmo
+Implementa os subcomandos `list-releases`, `check-update`, `update` e
+`install-proton` (GE-Proton recomendado/ultimo, com SHA-512) com o mesmo
 contrato JSON do `sherex-plan`, mas:
 - Ignora releases exclusivas do launcher Windows (`*-launcher`, ponte de 1 GB);
 - Suporta pacotes de ate 2 GiB (sem o limite antigo de ~256 MB do sherex-plan 2.4.28);
@@ -16,10 +17,12 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.error
@@ -1504,6 +1507,519 @@ def cmd_update_launcher(args: argparse.Namespace) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# GE-Proton recomendado / última versão (GloriousEggroll/proton-ge-custom)
+# ---------------------------------------------------------------------------
+
+GE_PROTON_REPO = "GloriousEggroll/proton-ge-custom"
+GE_PROTON_API_LATEST = f"https://api.github.com/repos/{GE_PROTON_REPO}/releases/latest"
+GE_PROTON_MIN_VERSION = (11, 16)
+GE_PROTON_MIN_LABEL = "11-16"
+# Tarball real ~600 MiB; extraído passa de 1,5 GiB. Limites folgados, mas
+# ainda protegem contra asset trocado/corrompido gigante.
+GE_PROTON_MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024
+GE_PROTON_MAX_EXTRACTED_BYTES = 6 * 1024 * 1024 * 1024
+GE_PROTON_MAX_MEMBER_BYTES = 2 * 1024 * 1024 * 1024
+
+_GE_PROTON_TAG_RE = re.compile(r"^GE-Proton(\d+)-(\d+)(?:-(\d+))?$", re.IGNORECASE)
+_GE_PROTON_NAME_RE = re.compile(r"^GE-Proton(\d+)-(\d+)(?:-(\d+))?", re.IGNORECASE)
+
+
+def ge_proton_version_key(tag_or_name: str) -> tuple[int, int, int] | None:
+    """Extrai (major, minor, patch) de `GE-Proton11-19`/`GE-Proton11-19-x86_64`."""
+    m = _GE_PROTON_NAME_RE.match((tag_or_name or "").strip())
+    if not m:
+        return None
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3) or 0))
+
+
+def ge_proton_meets_minimum(tag_or_name: str) -> bool:
+    key = ge_proton_version_key(tag_or_name)
+    return key is not None and key[:2] >= GE_PROTON_MIN_VERSION
+
+
+def normalize_machine_arch(machine: str | None = None) -> str:
+    """Normaliza a arquitetura para o sufixo usado nos assets do GE-Proton."""
+    raw = (machine if machine is not None else platform.machine() or "").strip().lower()
+    if raw in ("x86_64", "amd64", "x64"):
+        return "x86_64"
+    if raw in ("aarch64", "arm64"):
+        return "aarch64"
+    return raw or "x86_64"
+
+
+def select_ge_proton_assets(
+    release: dict[str, Any], arch: str | None = None
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Escolhe (tarball, sha512sum) da release para a arquitetura da máquina.
+
+    Prefere `GE-Proton<ver>-<arch>.tar.gz`; aceita o formato antigo sem
+    sufixo de arquitetura (`GE-Proton<ver>.tar.gz`). Nunca escolhe asset de
+    outra arquitetura. O `.sha512sum` correspondente é obrigatório.
+    """
+    want_arch = normalize_machine_arch(arch)
+    assets = [a for a in (release.get("assets") or []) if isinstance(a, dict)]
+    tarballs: list[dict[str, Any]] = []
+    for asset in assets:
+        name = str(asset.get("name") or "")
+        low = name.lower()
+        if not low.endswith(".tar.gz") or "ge-proton" not in low:
+            continue
+        tarballs.append(asset)
+    if not tarballs:
+        raise RuntimeError("A release do GE-Proton não traz nenhum tarball .tar.gz.")
+
+    def arch_of(name: str) -> str:
+        low = name.lower()
+        if low.endswith("-x86_64.tar.gz"):
+            return "x86_64"
+        if low.endswith("-aarch64.tar.gz") or low.endswith("-arm64.tar.gz"):
+            return "aarch64"
+        return ""
+
+    chosen: dict[str, Any] | None = None
+    for asset in tarballs:
+        if arch_of(str(asset.get("name") or "")) == want_arch:
+            chosen = asset
+            break
+    if chosen is None:
+        for asset in tarballs:
+            if arch_of(str(asset.get("name") or "")) == "":
+                chosen = asset
+                break
+    if chosen is None:
+        available = ", ".join(sorted(str(a.get("name") or "") for a in tarballs))
+        raise RuntimeError(
+            f"A última release do GE-Proton não tem pacote para a arquitetura "
+            f"{want_arch} (disponíveis: {available}). Nada foi instalado."
+        )
+
+    tar_name = str(chosen.get("name") or "")
+    sha_name = tar_name[: -len(".tar.gz")] + ".sha512sum"
+    sha_asset: dict[str, Any] | None = None
+    for asset in assets:
+        if str(asset.get("name") or "").lower() == sha_name.lower():
+            sha_asset = asset
+            break
+    if sha_asset is None:
+        raise RuntimeError(
+            f"A release do GE-Proton não traz {sha_name}; sem verificação "
+            "SHA-512 eu não instalo. Nada foi alterado."
+        )
+    return chosen, sha_asset
+
+
+def parse_sha512sum_text(text: str, asset_name: str) -> str | None:
+    """Extrai o SHA-512 esperado de um arquivo `.sha512sum`."""
+    target_low = asset_name.lower()
+    fallback: str | None = None
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = re.match(r"^([0-9a-fA-F]{128})\s+\*?(.+)$", line)
+        if not m:
+            continue
+        digest, fname = m.group(1).lower(), m.group(2).strip()
+        if Path(fname).name.lower() == target_low:
+            return digest
+        if fallback is None:
+            fallback = digest
+    # Arquivo .sha512sum de asset único: aceita a única linha mesmo se o nome
+    # interno divergir em caixa/caminho, mas só quando há exatamente um hash.
+    hashes = re.findall(r"\b[0-9a-fA-F]{128}\b", text)
+    if len(hashes) == 1 and fallback is not None:
+        return fallback
+    return None
+
+
+def ge_proton_search_dirs(install_dir: Path) -> list[Path]:
+    """Pastas varridas em busca de um GE-Proton já instalado (mesmas da GUI/wrapper)."""
+    home = Path.home()
+    dirs = [
+        install_dir,
+        home / ".local/share/Steam/compatibilitytools.d",
+        home / ".steam/root/compatibilitytools.d",
+        home / ".steam/steam/compatibilitytools.d",
+        home / ".config/heroic/tools/proton",
+        Path("/usr/share/steam/compatibilitytools.d"),
+    ]
+    seen: set[str] = set()
+    out: list[Path] = []
+    for d in dirs:
+        key = str(d)
+        if key not in seen:
+            seen.add(key)
+            out.append(d)
+    return out
+
+
+def find_installed_ge_proton(name: str, install_dir: Path) -> Path | None:
+    """Retorna a pasta de `GE-Proton<ver>` já instalada e válida, ou None."""
+    for parent in ge_proton_search_dirs(install_dir):
+        cand = parent / name
+        proton_bin = cand / "proton"
+        if proton_bin.is_file() and os.access(proton_bin, os.X_OK):
+            return cand
+    return None
+
+
+def default_ge_proton_install_dir() -> Path:
+    return Path.home() / ".local/share/Steam/compatibilitytools.d"
+
+
+def _friendly_http_error(exc: Exception, what: str) -> RuntimeError:
+    if isinstance(exc, urllib.error.HTTPError):
+        if exc.code in (403, 429):
+            return RuntimeError(
+                f"GitHub limitou as consultas agora (HTTP {exc.code}) ao {what}. "
+                "Tente de novo daqui a pouco; o Proton já instalado continua valendo."
+            )
+        return RuntimeError(f"GitHub respondeu HTTP {exc.code} ao {what}. Nada foi instalado.")
+    if isinstance(exc, (urllib.error.URLError, TimeoutError, OSError)):
+        return RuntimeError(
+            f"Sem conexão para {what} ({exc}). Verifique a internet e tente de novo; "
+            "o Proton já instalado continua valendo."
+        )
+    return RuntimeError(f"Falha ao {what}: {exc}")
+
+
+def fetch_latest_ge_proton_release(timeout: int) -> dict[str, Any]:
+    """Busca a última release estável oficial do GE-Proton (só metadados)."""
+    url = os.environ.get("SHEREX_GE_PROTON_LATEST_URL", "").strip() or GE_PROTON_API_LATEST
+    try:
+        data = _http_get_json(url, timeout=max(timeout, 10))
+    except Exception as exc:
+        raise _friendly_http_error(exc, "consultar a última versão do GE-Proton") from exc
+    if not isinstance(data, dict):
+        raise RuntimeError("Resposta inesperada da API do GitHub para o GE-Proton.")
+    if data.get("draft") or data.get("prerelease"):
+        raise RuntimeError(
+            "A release mais recente do GE-Proton está marcada como rascunho/pré-release; "
+            "não instalo como recomendada."
+        )
+    tag = str(data.get("tag_name") or "").strip()
+    if not _GE_PROTON_TAG_RE.match(tag):
+        raise RuntimeError(f"Tag inesperada na última release do GE-Proton: {tag!r}.")
+    return data
+
+
+def _download_ge_proton_tarball(
+    *,
+    url: str,
+    asset_name: str,
+    asset_size: int,
+    expected_sha512: str,
+    dest: Path,
+    timeout: int,
+    progress: bool,
+    lang: str,
+    label: str,
+) -> None:
+    validate_url(url)
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    opener = _build_opener()
+    hasher = hashlib.sha512()
+    downloaded = 0
+    last_emit = 0.0
+    _emit_progress(
+        progress,
+        f"[downloading] Baixando {label}… (0%)"
+        if lang == "pt"
+        else f"[downloading] Downloading {label}… (0%)",
+    )
+    try:
+        with opener.open(req, timeout=max(timeout, 60)) as resp, dest.open("wb") as out_fh:
+            hdr_len = resp.headers.get("Content-Length")
+            total = int(hdr_len) if hdr_len and hdr_len.isdigit() else int(asset_size or 0)
+            if total > GE_PROTON_MAX_ARCHIVE_BYTES:
+                raise RuntimeError(
+                    f"Pacote do GE-Proton excede o limite de "
+                    f"{GE_PROTON_MAX_ARCHIVE_BYTES // (1024 ** 2)} MiB; nada foi instalado."
+                )
+            while True:
+                chunk = resp.read(DOWNLOAD_CHUNK_BYTES)
+                if not chunk:
+                    break
+                downloaded += len(chunk)
+                if downloaded > GE_PROTON_MAX_ARCHIVE_BYTES:
+                    raise RuntimeError("Download do GE-Proton excedeu o limite de tamanho; abortado.")
+                hasher.update(chunk)
+                out_fh.write(chunk)
+                now = time.monotonic()
+                if progress and (now - last_emit >= 0.35 or (total > 0 and downloaded >= total)):
+                    last_emit = now
+                    if total > 0:
+                        pct = min(100, int(downloaded * 100 / total))
+                        msg = (
+                            f"[downloading] Baixando {label}… "
+                            f"({pct}% · {downloaded / (1024 * 1024):.1f}/{total / (1024 * 1024):.1f} MiB)"
+                        )
+                    else:
+                        msg = f"[downloading] Baixando {label}… ({downloaded / (1024 * 1024):.1f} MiB)"
+                    _emit_progress(True, msg)
+    except RuntimeError:
+        raise
+    except Exception as exc:
+        raise _friendly_http_error(exc, f"baixar {label}") from exc
+    actual = hasher.hexdigest().lower()
+    if actual != expected_sha512.lower():
+        raise RuntimeError(
+            f"SHA-512 inválido para {asset_name}. Esperado {expected_sha512}, obtido {actual}. "
+            "Download descartado; nada foi instalado."
+        )
+
+
+def _safe_extract_ge_proton_tarball(archive: Path, extract_root: Path) -> Path:
+    """Extrai o tarball com validação anti path-traversal/links escapando.
+
+    Retorna a pasta raiz extraída (a que contém o executável `proton`).
+    """
+    extract_root.mkdir(parents=True, exist_ok=True)
+    root_resolved = extract_root.resolve()
+    total_extracted = 0
+    with tarfile.open(archive, "r:gz") as tf:
+        members = tf.getmembers()
+        if not members:
+            raise RuntimeError("Tarball do GE-Proton vazio; nada foi instalado.")
+        for member in members:
+            name = member.name.replace("\\", "/")
+            if not name or name in (".", "./"):
+                continue
+            if name.startswith("/") or re.match(r"^[a-zA-Z]:", name):
+                raise RuntimeError(f"Caminho absoluto no tarball do GE-Proton: {member.name!r}. Abortado.")
+            parts = [p for p in name.split("/") if p not in ("", ".")]
+            if any(p == ".." for p in parts):
+                raise RuntimeError(f"Caminho escapando no tarball do GE-Proton: {member.name!r}. Abortado.")
+            if member.isdev() or member.isfifo():
+                raise RuntimeError(f"Arquivo especial não permitido no tarball: {member.name!r}. Abortado.")
+            if member.issym() or member.islnk():
+                link = (member.linkname or "").replace("\\", "/")
+                if link.startswith("/") or re.match(r"^[a-zA-Z]:", link):
+                    raise RuntimeError(f"Link absoluto no tarball do GE-Proton: {member.name!r}. Abortado.")
+                base = Path(*parts[:-1]) if len(parts) > 1 else Path(".")
+                target = (extract_root / base / link).resolve()
+                if target != root_resolved and root_resolved not in target.parents:
+                    raise RuntimeError(f"Link escapando no tarball do GE-Proton: {member.name!r}. Abortado.")
+            if member.isfile():
+                if member.size > GE_PROTON_MAX_MEMBER_BYTES:
+                    raise RuntimeError(f"Arquivo grande demais no tarball: {member.name!r}. Abortado.")
+                total_extracted += member.size
+                if total_extracted > GE_PROTON_MAX_EXTRACTED_BYTES:
+                    raise RuntimeError("Tarball do GE-Proton extraído excederia o limite; abortado.")
+        # Segunda passagem: extração manual (sem tarfile.extractall).
+        for member in members:
+            name = member.name.replace("\\", "/")
+            parts = [p for p in name.split("/") if p not in ("", ".")]
+            if not parts:
+                continue
+            dest = extract_root.joinpath(*parts)
+            if member.isdir():
+                dest.mkdir(parents=True, exist_ok=True)
+                continue
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if member.issym():
+                if dest.exists() or dest.is_symlink():
+                    dest.unlink()
+                dest.symlink_to(member.linkname)
+                continue
+            if member.islnk():
+                link_parts = [p for p in member.linkname.replace("\\", "/").split("/") if p not in ("", ".")]
+                src = extract_root.joinpath(*link_parts)
+                if dest.exists() or dest.is_symlink():
+                    dest.unlink()
+                if src.is_file():
+                    os.link(src, dest)
+                continue
+            if member.isfile():
+                src_fh = tf.extractfile(member)
+                if src_fh is None:
+                    raise RuntimeError(f"Não consegui ler {member.name!r} do tarball; abortado.")
+                with src_fh, dest.open("wb") as out_fh:
+                    shutil.copyfileobj(src_fh, out_fh, length=DOWNLOAD_CHUNK_BYTES)
+                mode = member.mode & 0o777
+                if mode:
+                    dest.chmod(mode)
+    # Raiz extraída: pasta única com `proton`, ou a própria raiz.
+    if (extract_root / "proton").is_file():
+        return extract_root
+    candidates = [p for p in sorted(extract_root.iterdir()) if p.is_dir() and (p / "proton").is_file()]
+    if len(candidates) == 1:
+        return candidates[0]
+    raise RuntimeError(
+        "Tarball do GE-Proton não contém uma pasta única com o executável `proton`; nada foi instalado."
+    )
+
+
+def cmd_install_proton(args: argparse.Namespace) -> int:
+    """Instala (ou só verifica, com --check) o GE-Proton recomendado/último."""
+    lang = str(getattr(args, "lang", "pt") or "pt")
+    timeout = int(getattr(args, "timeout", 15) or 15)
+    progress = bool(getattr(args, "progress", False))
+    check_only = bool(getattr(args, "check", False))
+    arch = normalize_machine_arch(getattr(args, "arch", None))
+    install_dir = Path(
+        getattr(args, "install_dir", None) or default_ge_proton_install_dir()
+    ).expanduser()
+
+    _emit_progress(
+        progress,
+        "[checking] Verificando a última versão do GE-Proton… (0%)"
+        if lang == "pt"
+        else "[checking] Checking the latest GE-Proton… (0%)",
+    )
+    release = fetch_latest_ge_proton_release(timeout)
+    tag = str(release.get("tag_name") or "").strip()
+    name = tag  # ex.: GE-Proton11-19 (nome da pasta instalada)
+    version_key = ge_proton_version_key(tag)
+    version_label = f"{version_key[0]}-{version_key[1]}" if version_key else tag
+    meets_minimum = ge_proton_meets_minimum(tag)
+    tar_asset, sha_asset = select_ge_proton_assets(release, arch)
+    asset_name = str(tar_asset.get("name") or "")
+    asset_size = int(tar_asset.get("size") or 0)
+    existing = find_installed_ge_proton(name, install_dir)
+    dest = install_dir / name
+
+    out: dict[str, Any] = {
+        "ok": True,
+        "checkOnly": check_only,
+        "name": name,
+        "tag": tag,
+        "version": version_label,
+        "latestVersion": version_label,
+        "minimumVersion": GE_PROTON_MIN_LABEL,
+        "meetsMinimum": meets_minimum,
+        "arch": arch,
+        "assetName": asset_name,
+        "assetSize": asset_size,
+        "installDir": str(install_dir),
+        "path": str(existing or dest),
+        "alreadyInstalled": existing is not None,
+        "installed": existing is not None,
+        "installedNow": False,
+        "reused": existing is not None,
+        "published": str(release.get("published_at") or ""),
+        "url": str(release.get("html_url") or f"https://github.com/{GE_PROTON_REPO}/releases/tag/{tag}"),
+    }
+
+    if not meets_minimum:
+        msg = (
+            f"A última versão disponível do GE-Proton é a {version_label}, abaixo do mínimo "
+            f"recomendado ({GE_PROTON_MIN_LABEL}+, vkd3d-proton 3.2). Não instalo como recomendada."
+        )
+        if check_only:
+            out["ok"] = False
+            out["error"] = msg
+            print(json.dumps(out, indent=2, ensure_ascii=False))
+            return 0
+        raise RuntimeError(msg)
+
+    if check_only or existing is not None:
+        if existing is not None:
+            _emit_progress(
+                progress,
+                f"[done] {name} já está instalado em {existing} (100%)"
+                if lang == "pt"
+                else f"[done] {name} already installed at {existing} (100%)",
+            )
+        print(json.dumps(out, indent=2, ensure_ascii=False))
+        return 0
+
+    # Espaço em disco: tarball + extraído (~2,5x o tarball) com folga.
+    install_dir.mkdir(parents=True, exist_ok=True)
+    needed = int(asset_size * 3.5) if asset_size else 2 * 1024 * 1024 * 1024
+    free = shutil.disk_usage(install_dir).free
+    if free < needed:
+        raise RuntimeError(
+            f"Espaço insuficiente para instalar o {name}: preciso de ~{needed / (1024 ** 3):.1f} GiB "
+            f"livres em {install_dir} e há {free / (1024 ** 3):.1f} GiB. Nada foi instalado."
+        )
+
+    # Checksum oficial primeiro: sem ele, nem baixa.
+    sha_url = str(sha_asset.get("browser_download_url") or "")
+    if not sha_url:
+        raise RuntimeError("Asset .sha512sum sem URL de download; nada foi instalado.")
+    try:
+        sha_text = _http_get_text(sha_url, timeout=max(timeout, 15))
+    except Exception as exc:
+        raise _friendly_http_error(exc, "buscar o checksum SHA-512 do GE-Proton") from exc
+    expected_sha512 = parse_sha512sum_text(sha_text, asset_name)
+    if not expected_sha512:
+        raise RuntimeError(
+            f"O arquivo {sha_asset.get('name')} não contém o SHA-512 de {asset_name}; nada foi instalado."
+        )
+
+    asset_url = str(tar_asset.get("browser_download_url") or "")
+    if not asset_url:
+        raise RuntimeError("Tarball do GE-Proton sem URL de download; nada foi instalado.")
+
+    tmp_root = Path(tempfile.mkdtemp(prefix=".sherex-proton-", dir=str(install_dir)))
+    try:
+        archive = tmp_root / asset_name
+        _download_ge_proton_tarball(
+            url=asset_url,
+            asset_name=asset_name,
+            asset_size=asset_size,
+            expected_sha512=expected_sha512,
+            dest=archive,
+            timeout=timeout,
+            progress=progress,
+            lang=lang,
+            label=name,
+        )
+        _emit_progress(
+            progress,
+            f"[extracting] Extraindo {name}… (100%)"
+            if lang == "pt"
+            else f"[extracting] Extracting {name}… (100%)",
+        )
+        extracted = _safe_extract_ge_proton_tarball(archive, tmp_root / "extracted")
+        proton_bin = extracted / "proton"
+        if not proton_bin.is_file():
+            raise RuntimeError(f"{name} extraído sem o executável `proton`; nada foi instalado.")
+        proton_bin.chmod(proton_bin.stat().st_mode | 0o111)
+
+        if dest.exists():
+            # Corrida/outra instalação válida apareceu: reaproveita.
+            winner = find_installed_ge_proton(name, install_dir)
+            if winner is not None:
+                out.update(
+                    {"path": str(winner), "alreadyInstalled": True, "installed": True, "reused": True}
+                )
+                print(json.dumps(out, indent=2, ensure_ascii=False))
+                return 0
+            # Pasta incompleta com o mesmo nome: preserva renomeando, sem apagar.
+            backup = install_dir / f"{name}.incompleto-{time.strftime('%Y%m%d%H%M%S')}"
+            dest.rename(backup)
+            out["replacedIncomplete"] = str(backup)
+        os.rename(extracted, dest)
+    finally:
+        shutil.rmtree(tmp_root, ignore_errors=True)
+
+    if not (dest / "proton").is_file():
+        raise RuntimeError(f"Instalação do {name} não confirmou o executável `proton` em {dest}.")
+    out.update(
+        {
+            "path": str(dest),
+            "alreadyInstalled": False,
+            "installed": True,
+            "installedNow": True,
+            "reused": False,
+        }
+    )
+    _emit_progress(
+        progress,
+        f"[done] {name} instalado em {dest} (100%)"
+        if lang == "pt"
+        else f"[done] {name} installed at {dest} (100%)",
+    )
+    if bool(getattr(args, "notify", False)):
+        send_notification("Sherex AMD", f"{name} instalado e selecionado.")
+    print(json.dumps(out, indent=2, ensure_ascii=False))
+    return 0
+
+
+
 def default_root_dir() -> str:
     script_dir = Path(__file__).resolve().parent
     if (script_dir / "vodka.exe").is_file():
@@ -1562,6 +2078,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_lupd.add_argument("--progress", action="store_true")
     p_lupd.add_argument("--notify", action="store_true")
 
+    p_proton = sub.add_parser(
+        "install-proton",
+        help="instala o GE-Proton recomendado (ultima release estavel oficial)",
+    )
+    add_common(p_proton)
+    p_proton.add_argument("--check", action="store_true", help="so verifica a ultima versao, sem baixar")
+    p_proton.add_argument("--progress", action="store_true")
+    p_proton.add_argument("--notify", action="store_true")
+    p_proton.add_argument("--install-dir", default=None,
+                          help="pasta compatibilitytools.d de destino")
+    p_proton.add_argument("--arch", default=None, help="arquitetura do asset (padrao: a da maquina)")
+
     return parser
 
 
@@ -1579,6 +2107,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_check_launcher_update(args)
         if args.command == "update-launcher":
             return cmd_update_launcher(args)
+        if args.command == "install-proton":
+            return cmd_install_proton(args)
         parser.error(f"Subcomando desconhecido: {args.command}")
         return 2
     except Exception as exc:

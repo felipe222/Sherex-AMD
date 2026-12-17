@@ -7,7 +7,7 @@ Launcher gráfico e wrapper independente para executar o **Sherex AMD** no Linux
 - `sherex-launcher-linux.sh` — inicializador da GUI que cria/usa um `venv` isolado (Python 3.12 + `PyQt6` via `uv`) em `~/.local/share/sherex-amd/venv`, com fallback automático para o `python3` + `PyQt6` do sistema quando offline.
 - `sherex-launcher-linux.py` — launcher gráfico em PyQt6 (5 abas: **Jogar**, **Gráficos**, **Execução e Controles**, **Ambiente e Manutenção**, **Console**), integrado ao `sherex-plan` e ao `sherex-updater-linux.py`.
 - `sherex-linux.sh` — wrapper CLI independente para preparar prefixo, compilar shaders, diagnosticar ambiente e iniciar o motor via `umu-run` / GE-Proton.
-- `sherex-updater-linux.py` — atualizador nativo em Python (stdlib) com suporte a pacotes acima de 1 GiB (até 2 GiB), validação `SHA256SUMS.txt`, proteção dos arquivos Linux e sincronização de presets/controles/políticas direto do repositório oficial `lyrio4148-code/Sherex-AMD`.
+- `sherex-updater-linux.py` — atualizador nativo em Python (stdlib) com suporte a pacotes acima de 1 GiB (até 2 GiB), validação `SHA256SUMS.txt`, proteção dos arquivos Linux, sincronização de presets/controles/políticas direto do repositório oficial `lyrio4148-code/Sherex-AMD` e o subcomando `install-proton` (GE-Proton recomendado/último, com verificação SHA-512).
 - `sherex-fullscreen.py` — auxiliar EWMH (`_NET_WM_STATE_FULLSCREEN`) para tela cheia real em XWayland/GNOME/KDE sem bordas de painel.
 - `sherex-heroic-fullscreen.sh` — wrapper opcional para manter a tela cheia EWMH ao iniciar pelo Heroic Games Launcher.
 - `LEIA-ME-LINUX.md` — este guia.
@@ -23,7 +23,7 @@ Variáveis úteis: `SHEREX_ROOT` (força a raiz do pacote), `SHEREX_BASE` (padr�
 
 ## Requisitos
 
-- **Proton**: GE-Proton 11-16+ ou Proton Experimental (`umu-run` instalado ou via Steam/Heroic).
+- **Proton**: GE-Proton 11-16+ ou Proton Experimental (`umu-run` instalado ou via Steam/Heroic). Não tem GE-Proton? O botão **Instalar GE-Proton recomendado** (aba **Ambiente e Manutenção**) baixa a última versão estável oficial e já deixa selecionada — veja abaixo.
 - **Ferramentas de sistema**: `bash`, `coreutils` (`sha256sum`, `install`), `jq`, `git`, `curl`, `python3` (3.10+), `cabextract` (usado por `--setup` para extrair o `d3dcompiler_47.dll` do Windows SDK) e `umu-launcher`.
 - **PyQt6**: instalado automaticamente no `venv` do usuário via `uv`, ou use `PyQt6` do sistema com `SHEREX_USE_SYSTEM_PYTHON=1`.
 - **Rust/cargo** (apenas se não houver `sherex-plan` pronto): usado para compilar `tools/sherex-plan/` automaticamente na primeira execução.
@@ -62,6 +62,8 @@ No pacote, use `./sherex-linux.sh`; no repositório, use `./linux/sherex-linux.s
 ./linux/sherex-linux.sh --dry-run        # exibe o plano JSON e variáveis aplicadas
 ./linux/sherex-linux.sh --check-update   # verifica atualizações no GitHub
 ./linux/sherex-linux.sh --update         # baixa e instala atualização + limpa cache
+./linux/sherex-linux.sh --check-proton   # mostra a última versão do GE-Proton disponível
+./linux/sherex-linux.sh --install-proton # instala o GE-Proton recomendado (última estável)
 ```
 
 ## Recursos da versão 2.5.28 no Linux
@@ -71,6 +73,7 @@ No pacote, use `./sherex-linux.sh`; no repositório, use `./linux/sherex-linux.s
 - **Botão Padrão Sherex (igual ao launcher Windows)**: na aba **Jogar**, os botões **Padrão Sherex** (1920 × 1080 · RT baixo · FSR Qualidade · XeSS FG 2×, aplicado ao iniciar o jogo) e **Personalizado**. No padrão, resolução, upscaler, frame generation e presets ficam ocultos; mudar qualquer ajuste controlado pelo perfil (upscaler/modo, scaling, frame generation/gerador, RT, resolução, ultrawide, MFG Unlocker) ou aplicar um preset troca automaticamente para **Personalizado**, como no Windows. Luzes Sherex continua livre nos dois perfis. A escolha fica em `launcher-config.json` (`launch.sherexCustom`, mesmo campo do Windows); instalações novas começam no Padrão Sherex e preferências antigas (`linux-prefs.json: sherexProfile`) são migradas sem perder a escolha.
 - **Presets Radeon City**: inclui **Cidade · Texturas próximas** e **Cidade · Meta 30 FPS** (visíveis no perfil **Personalizado**).
 - **TrueKeys**: quando desativado, restaura automaticamente o loader original na pasta do jogo ao abrir e ao salvar (também disponível manualmente na aba **Ambiente e Manutenção**).
+- **GE-Proton recomendado / sempre a última versão**: na aba **Ambiente e Manutenção**, no campo do Proton, o botão **Instalar GE-Proton recomendado** baixa a última release estável oficial do `GloriousEggroll/proton-ge-custom` (respeitando o mínimo 11-16+), confere o `.sha512sum` oficial, instala em `~/.local/share/Steam/compatibilitytools.d/GE-Proton<versão>` (extração segura e atômica; versão já instalada é reaproveitada e versões antigas nunca são apagadas) e já deixa a nova versão selecionada. A caixa **Sempre instalar a última versão disponível** (desligada por padrão, salva em `linux-prefs.json` como `protonAutoUpdateLatest`) faz essa verificação/instalação automaticamente ao ligar a opção, ao abrir o launcher e antes de **Jogar**/**Preparar Shaders** — inclusive pelo wrapper/Heroic. Sem internet ou com o GitHub limitando consultas, ele avisa e segue com o Proton já instalado, sem impedir de jogar. O campo mostra a versão selecionada e a última disponível conhecida. Pela linha de comando: `--check-proton`, `--install-proton` e `--no-proton-update` (pula a auto-instalação uma vez).
 - **Atualizador e sincronização pela GUI**: o botão **Atualizar agora** baixa pacotes completos (até 2 GiB) ignorando pontes exclusivas do Windows (`*-launcher`), e o botão **Atualizar Launcher Linux** sincroniza presets/controles/regras com o repositório oficial (recompilando `sherex-plan` caso o código-fonte local esteja disponível).
 
 ## Personalização opcional do título no Heroic

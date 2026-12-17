@@ -914,6 +914,10 @@ class SherexLauncherWindow(QMainWindow):
         self._syncing_ui: bool = False
         self._runtime_busy: bool = False
         self._heroic_sync_running: bool = False
+        self._proton_install_running: bool = False
+        self._proton_check_running: bool = False
+        self._proton_pending_callbacks: list = []
+        self._proton_auto_done_version: str = ""
 
         self._tmr_save_launch = QTimer(self)
         self._tmr_save_launch.setSingleShot(True)
@@ -955,6 +959,7 @@ class SherexLauncherWindow(QMainWindow):
             QTimer.singleShot(150, self._check_updates_background)
             QTimer.singleShot(300, lambda: self._load_releases(quiet=True))
             QTimer.singleShot(450, self._check_launcher_update_background)
+            QTimer.singleShot(700, self._check_proton_latest_background)
 
     # ------------------------------------------------------------------
     # Config / Prefs / CLI helpers
@@ -972,6 +977,8 @@ class SherexLauncherWindow(QMainWindow):
         self._prefs_had_profile_key = False
         defaults = {
             "protonPath": "",
+            "protonAutoUpdateLatest": False,
+            "protonLatestKnown": "",
             "fullscreen": True,
             "notify": True,
             "autoUpdateMode": "auto",
@@ -1922,14 +1929,47 @@ class SherexLauncherWindow(QMainWindow):
         self.cmb_proton.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.cmb_proton.currentIndexChanged.connect(lambda _i: self._schedule_save(self._tmr_save_linux_prefs, 0))
         self.cmb_proton.editTextChanged.connect(lambda _t: self._schedule_save(self._tmr_save_linux_prefs, 450))
-        btn_browse_p = QPushButton("Pasta...")
-        btn_browse_p.clicked.connect(self._browse_proton)
-        btn_refresh_p = QPushButton("Detectar")
-        btn_refresh_p.clicked.connect(self._populate_protons)
+        self.btn_browse_proton = QPushButton("Pasta...")
+        self.btn_browse_proton.clicked.connect(self._browse_proton)
+        self.btn_refresh_proton = QPushButton("Detectar")
+        self.btn_refresh_proton.clicked.connect(self._populate_protons)
         row_p.addWidget(self.cmb_proton, 1)
-        row_p.addWidget(btn_browse_p)
-        row_p.addWidget(btn_refresh_p)
+        row_p.addWidget(self.btn_browse_proton)
+        row_p.addWidget(self.btn_refresh_proton)
         proton_form.addRow("GE-Proton (mín. 11-16+):", row_p)
+
+        row_proton_install = QHBoxLayout()
+        self.btn_install_proton = QPushButton("Instalar GE-Proton recomendado")
+        self.btn_install_proton.setObjectName("AccentButton")
+        self.btn_install_proton.setToolTip(
+            "Baixa a última versão estável oficial do GE-Proton "
+            "(GloriousEggroll/proton-ge-custom, mín. 11-16+), verifica o "
+            "SHA-512, instala em ~/.local/share/Steam/compatibilitytools.d "
+            "e já deixa selecionada acima. Versões antigas não são apagadas."
+        )
+        self.btn_install_proton.clicked.connect(
+            lambda: self._install_proton_latest(auto=False)
+        )
+        row_proton_install.addWidget(self.btn_install_proton)
+        row_proton_install.addStretch(1)
+        proton_form.addRow("", row_proton_install)
+
+        self.chk_proton_auto = QCheckBox(
+            "Sempre instalar a última versão disponível"
+        )
+        self.chk_proton_auto.setToolTip(
+            "Ligada, verifica e instala automaticamente a última versão "
+            "estável do GE-Proton ao abrir o launcher e antes de Jogar/"
+            "Preparar shaders (também pelo wrapper/Heroic). Se estiver "
+            "offline, segue com o Proton já instalado."
+        )
+        self.chk_proton_auto.toggled.connect(self._on_proton_auto_toggled)
+        proton_form.addRow("", self.chk_proton_auto)
+
+        self.lbl_proton_status = QLabel("")
+        self.lbl_proton_status.setStyleSheet("color: #b7a8a0;")
+        self.lbl_proton_status.setWordWrap(True)
+        proton_form.addRow("", self.lbl_proton_status)
 
         self.chk_fullscreen = QCheckBox("Tela cheia automática via sherex-fullscreen.py (EWMH, lançamento direto e Heroic)")
         self.chk_fullscreen.toggled.connect(lambda _c: self._schedule_save(self._tmr_save_linux_prefs, 0))
@@ -2318,6 +2358,8 @@ class SherexLauncherWindow(QMainWindow):
             self._update_game_dir_status()
 
             self._populate_protons()
+            self.chk_proton_auto.setChecked(self._proton_auto_update_enabled())
+            self._refresh_proton_status()
             self.chk_fullscreen.setChecked(bool(self.prefs.get("fullscreen", True)))
             self.chk_auto_sync_heroic.setChecked(bool(self.prefs.get("autoSyncHeroic", True)))
             synced_controls = self.launcher_sync.get("controls", {})
@@ -2907,6 +2949,225 @@ class SherexLauncherWindow(QMainWindow):
                     self.cmb_proton.setEditText(saved)
         finally:
             self._syncing_ui = prev_sync
+        self._refresh_proton_status()
+
+    # ------------------------------------------------------------------
+    # GE-Proton recomendado / sempre a última versão
+    # ------------------------------------------------------------------
+
+    def _proton_auto_update_enabled(self) -> bool:
+        return bool(self.prefs.get("protonAutoUpdateLatest", False))
+
+    def _selected_proton_path(self) -> str:
+        data = self.cmb_proton.currentData() if hasattr(self, "cmb_proton") else ""
+        if isinstance(data, str) and data:
+            return data
+        text = self.cmb_proton.currentText().strip() if hasattr(self, "cmb_proton") else ""
+        return text if text.startswith("/") else ""
+
+    def _refresh_proton_status(self, note: str = "") -> None:
+        if not hasattr(self, "lbl_proton_status"):
+            return
+        selected = self._selected_proton_path()
+        if selected:
+            sel_txt = Path(selected).name
+        else:
+            detected = [Path(p).name for _lbl, p in detect_protons()
+                        if Path(p).name.startswith("GE-Proton")]
+            sel_txt = f"automático ({detected[0]})" if detected else "nenhum GE-Proton detectado"
+        latest = str(self.prefs.get("protonLatestKnown") or "").strip()
+        parts = [f"Selecionado: {sel_txt}"]
+        if latest:
+            parts.append(f"última disponível: GE-Proton{latest}")
+        if self._proton_auto_update_enabled():
+            parts.append("auto-instalação da última versão: ligada")
+        if note:
+            parts.append(note)
+        self.lbl_proton_status.setText(" · ".join(parts))
+
+    def _set_proton_controls_enabled(self, enabled: bool) -> None:
+        for widget in (
+            getattr(self, "btn_install_proton", None),
+            getattr(self, "btn_browse_proton", None),
+            getattr(self, "btn_refresh_proton", None),
+            getattr(self, "chk_proton_auto", None),
+            getattr(self, "cmb_proton", None),
+        ):
+            if widget is not None:
+                widget.setEnabled(enabled)
+
+    def _set_proton_auto_update(self, checked: bool, *, install: bool = True) -> None:
+        """Persiste a opção; ao ligar, já verifica/instala a última versão."""
+        self.prefs["protonAutoUpdateLatest"] = bool(checked)
+        if not self.smoke_test:
+            self._save_prefs()
+        self._refresh_proton_status()
+        self._log_console(
+            "GE-Proton: opção 'sempre instalar a última versão disponível' "
+            + ("ligada." if checked else "desligada.")
+        )
+        if checked and install and not self.smoke_test:
+            self._install_proton_latest(auto=True)
+
+    def _on_proton_auto_toggled(self, checked: bool) -> None:
+        if self._syncing_ui or self.smoke_test:
+            return
+        self._set_proton_auto_update(bool(checked), install=True)
+
+    def _proton_updater_args(self, check_only: bool) -> list[str]:
+        args = [
+            "install-proton",
+            "--root", str(self.paths["root"]),
+            "--base", str(self.paths["base"]),
+            "--lang", self._lang(),
+            "--timeout", "20",
+            "--progress",
+        ]
+        if check_only:
+            args.append("--check")
+        return args
+
+    def _check_proton_latest_background(self) -> None:
+        """Ao abrir: com auto ligado instala a última; sem, só verifica p/ status."""
+        if self.smoke_test:
+            return
+        if self._proton_auto_update_enabled():
+            self._install_proton_latest(auto=True)
+            return
+        if self._proton_install_running or self._proton_check_running:
+            return
+        self._proton_check_running = True
+        self._refresh_proton_status("verificando a última versão…")
+
+        def done(rc: int, out: str, err: str) -> None:
+            self._proton_check_running = False
+            info: dict[str, Any] = {}
+            try:
+                info = json.loads(out) if out.strip() else {}
+            except Exception:
+                info = {}
+            if rc == 0 and info.get("latestVersion"):
+                self.prefs["protonLatestKnown"] = str(info["latestVersion"])
+                if not self.smoke_test:
+                    self._save_prefs()
+                note = ""
+                if info.get("meetsMinimum") is False:
+                    note = f"abaixo do mínimo {info.get('minimumVersion', '11-16')}+ (não recomendada)"
+                elif info.get("alreadyInstalled"):
+                    note = "já instalada"
+                self._refresh_proton_status(note)
+            else:
+                # Offline/rate limit não bloqueia nada: só registra.
+                detail = (err or "").strip().splitlines()
+                self._log_console(
+                    "GE-Proton: não consegui verificar a última versão agora"
+                    + (f" ({detail[-1]})" if detail else "")
+                    + ". Seguindo com o Proton já instalado."
+                )
+                self._refresh_proton_status("última versão não verificada (offline?)")
+
+        self._run_bg(self._updater_cmd(*self._proton_updater_args(check_only=True)), done)
+
+    def _install_proton_latest(self, *, auto: bool = False, then=None) -> None:
+        """Instala o GE-Proton recomendado (última estável) e seleciona no combo.
+
+        `then` (Jogar/Preparar) roda ao final mesmo se falhar, desde que já
+        exista um Proton válido — falha de rede nunca impede jogar.
+        """
+        if then is not None:
+            self._proton_pending_callbacks.append(then)
+        if self._proton_install_running:
+            return
+        self._proton_install_running = True
+        self._set_proton_controls_enabled(False)
+        self._refresh_proton_status("instalando a última versão…")
+        self.lbl_status_pill.setText("Verificando GE-Proton…")
+        self._log_console(
+            "GE-Proton: verificando/instalando a última versão recomendada "
+            "(download oficial com verificação SHA-512)…"
+        )
+
+        def on_line(line: str) -> None:
+            text = line.strip()
+            if not text:
+                return
+            self._log_console(text)
+            m = re.search(r"\((\d+)%", text)
+            if m:
+                self.lbl_status_pill.setText(f"GE-Proton: {m.group(1)}%")
+                self._refresh_proton_status(text)
+
+        def done(rc: int, out: str, err: str) -> None:
+            self._proton_install_running = False
+            self._set_proton_controls_enabled(True)
+            callbacks = self._proton_pending_callbacks
+            self._proton_pending_callbacks = []
+            info: dict[str, Any] = {}
+            try:
+                info = json.loads(out) if out.strip() else {}
+            except Exception:
+                info = {}
+            if rc == 0 and info.get("path"):
+                path = str(info["path"])
+                name = str(info.get("name") or Path(path).name)
+                if info.get("latestVersion"):
+                    self.prefs["protonLatestKnown"] = str(info["latestVersion"])
+                self.prefs["protonPath"] = path
+                self._proton_auto_done_version = str(info.get("latestVersion") or name)
+                if not self.smoke_test:
+                    self._save_prefs()
+                self._populate_protons()
+                idx = self.cmb_proton.findData(path)
+                if idx >= 0:
+                    prev = self._syncing_ui
+                    self._syncing_ui = True
+                    try:
+                        self.cmb_proton.setCurrentIndex(idx)
+                    finally:
+                        self._syncing_ui = prev
+                verb = "já estava instalado" if info.get("alreadyInstalled") else "instalado"
+                self._log_console(f"GE-Proton: {name} {verb} e selecionado ({path}).")
+                self.lbl_status_pill.setText(f"{name} selecionado")
+                self._refresh_proton_status("já instalada" if info.get("alreadyInstalled") else "instalada agora")
+                self._refresh_diagnostics()
+                if not auto:
+                    QMessageBox.information(
+                        self,
+                        "GE-Proton recomendado",
+                        f"{name} {verb} e já está selecionado.\n\n{path}",
+                    )
+            else:
+                detail = (err or "").strip()
+                # Última linha costuma ser a mensagem amigável do updater.
+                msg = detail.splitlines()[-1] if detail else "Falha desconhecida ao instalar o GE-Proton."
+                msg = msg.removeprefix("sherex-updater-linux: ").strip()
+                self._log_console(f"GE-Proton: {msg}")
+                self.lbl_status_pill.setText("GE-Proton: seguindo com o atual")
+                self._refresh_proton_status("falha ao atualizar (seguindo com o atual)")
+                if not auto:
+                    QMessageBox.warning(self, "Instalar GE-Proton recomendado", msg)
+            for cb in callbacks:
+                cb()
+
+        self._run_bg(
+            self._updater_cmd(*self._proton_updater_args(check_only=False)),
+            done,
+            on_line=on_line,
+        )
+
+    def _ensure_proton_latest_then(self, callback) -> None:
+        """Antes de Jogar/Preparar: com auto ligado, garante a última versão.
+
+        Se já garantiu nesta sessão, segue direto. Falha não bloqueia: o
+        callback roda de qualquer forma (o wrapper decide se há Proton válido).
+        """
+        if not self._proton_auto_update_enabled() or self.smoke_test:
+            callback()
+            return
+        if self._proton_auto_done_version:
+            callback()
+            return
+        self._install_proton_latest(auto=True, then=callback)
 
     # ------------------------------------------------------------------
     # Actions: Play / Stop / Shaders / Heroic
@@ -2929,6 +3190,9 @@ class SherexLauncherWindow(QMainWindow):
         env["SHEREX_PROFILE"] = "custom" if self._profile_is_custom() else "standard"
         env["SHEREX_PLAN_BIN"] = str(self.paths["plan_bin"])
         env["SHEREX_FULLSCREEN"] = "1" if self.chk_fullscreen.isChecked() else "0"
+        if self._proton_auto_done_version:
+            # GUI já garantiu a última versão nesta sessão: wrapper não repete.
+            env["SHEREX_PROTON_AUTO_DONE"] = "1"
         env["SHEREX_UPDATE_NOTIFY"] = "1" if self._notify_enabled() else "0"
         env["SHEREX_LANG"] = self._lang()
         return env
@@ -2995,8 +3259,11 @@ class SherexLauncherWindow(QMainWindow):
             QMessageBox.critical(self, "Wrapper ausente", f"Não encontrado: {wrapper}")
             return
 
-        cmd = [str(wrapper), "--no-tail", "--no-update", "--lang", self._lang()]
-        self._start_wrapper_process(cmd, label="Jogando", mode="play")
+        def _start_play() -> None:
+            cmd = [str(wrapper), "--no-tail", "--no-update", "--lang", self._lang()]
+            self._start_wrapper_process(cmd, label="Jogando", mode="play")
+
+        self._ensure_proton_latest_then(_start_play)
 
     def _on_prepare_shaders(self) -> None:
         if self.game_runner is not None:
@@ -3006,8 +3273,12 @@ class SherexLauncherWindow(QMainWindow):
         if not wrapper.is_file():
             QMessageBox.critical(self, "Wrapper ausente", f"Não encontrado: {wrapper}")
             return
-        cmd = [str(wrapper), "--prepare", "--no-tail", "--no-update", "--lang", self._lang()]
-        self._start_wrapper_process(cmd, label="Preparando shaders", mode="shaders")
+
+        def _start_prepare() -> None:
+            cmd = [str(wrapper), "--prepare", "--no-tail", "--no-update", "--lang", self._lang()]
+            self._start_wrapper_process(cmd, label="Preparando shaders", mode="shaders")
+
+        self._ensure_proton_latest_then(_start_prepare)
 
     def _empty_shader_stats(self) -> dict[str, Any]:
         return {
@@ -4175,10 +4446,16 @@ class SherexLauncherWindow(QMainWindow):
         else:
             new_proton = ""
         new_fs = bool(self.chk_fullscreen.isChecked())
-        if new_proton == self.prefs.get("protonPath", "") and new_fs == bool(self.prefs.get("fullscreen", True)):
+        new_auto = bool(self.chk_proton_auto.isChecked())
+        if (
+            new_proton == self.prefs.get("protonPath", "")
+            and new_fs == bool(self.prefs.get("fullscreen", True))
+            and new_auto == self._proton_auto_update_enabled()
+        ):
             return
         self.prefs["protonPath"] = new_proton
         self.prefs["fullscreen"] = new_fs
+        self.prefs["protonAutoUpdateLatest"] = new_auto
         self._save_prefs()
         self.lbl_status_pill.setText("Preferências Linux salvas")
         self._log_console("linux-prefs.json salvo.")
@@ -4728,6 +5005,72 @@ def run_smoke_test(win: SherexLauncherWindow) -> int:
     win._set_sherex_custom(False, reason="smoke")
     assert not win._profile_is_custom(), "estado final do smoke: Padrão Sherex"
 
+    # --- GE-Proton recomendado / sempre a última versão (sem rede) ---
+    assert hasattr(win, "btn_install_proton"), "botão Instalar GE-Proton recomendado ausente"
+    assert "recomendado" in win.btn_install_proton.text().lower()
+    assert hasattr(win, "chk_proton_auto"), "checkbox de auto-instalação do Proton ausente"
+    assert "última versão" in win.chk_proton_auto.text()
+    assert hasattr(win, "lbl_proton_status")
+    assert "Selecionado:" in win.lbl_proton_status.text()
+    # Padrão desligada numa instalação nova.
+    assert win.prefs.get("protonAutoUpdateLatest") is False
+    assert not win.chk_proton_auto.isChecked()
+    # Persistência da opção (sem disparar download no smoke).
+    prev_smoke = win.smoke_test
+    try:
+        # setChecked ainda em smoke (handler nao baixa); persistencia direta.
+        win.chk_proton_auto.setChecked(True)
+        win.smoke_test = False
+        win._set_proton_auto_update(True, install=False)
+        prefs_on_disk = json.loads(Path(win.paths["prefs"]).read_text(encoding="utf-8"))
+        assert prefs_on_disk.get("protonAutoUpdateLatest") is True, "checkbox deve persistir em linux-prefs.json"
+        assert win._proton_auto_update_enabled()
+        win.chk_proton_auto.blockSignals(True)
+        win.chk_proton_auto.setChecked(False)
+        win.chk_proton_auto.blockSignals(False)
+        win._set_proton_auto_update(False, install=False)
+        prefs_on_disk = json.loads(Path(win.paths["prefs"]).read_text(encoding="utf-8"))
+        assert prefs_on_disk.get("protonAutoUpdateLatest") is False
+    finally:
+        win.smoke_test = prev_smoke
+    assert not win._proton_install_running, "smoke não deve baixar Proton"
+
+    # Lógica de seleção de asset/versão do updater, com dados falsos.
+    import importlib.util as _ilu
+
+    _spec = _ilu.spec_from_file_location("sherex_updater_smoke", win.paths["updater"])
+    assert _spec is not None and _spec.loader is not None, "updater não encontrado p/ smoke"
+    _upd = _ilu.module_from_spec(_spec)
+    _spec.loader.exec_module(_upd)
+    _rel = {"assets": [
+        {"name": "GE-Proton11-19-aarch64.tar.gz"},
+        {"name": "GE-Proton11-19-aarch64.sha512sum"},
+        {"name": "GE-Proton11-19-x86_64.tar.gz"},
+        {"name": "GE-Proton11-19-x86_64.sha512sum"},
+    ]}
+    _tar, _sha = _upd.select_ge_proton_assets(_rel, "x86_64")
+    assert _tar["name"].endswith("-x86_64.tar.gz"), "x86_64 nunca deve pegar aarch64"
+    assert _sha["name"].endswith("-x86_64.sha512sum")
+    _tar, _sha = _upd.select_ge_proton_assets(_rel, "aarch64")
+    assert _tar["name"].endswith("-aarch64.tar.gz")
+    _old = {"assets": [{"name": "GE-Proton9-27.tar.gz"}, {"name": "GE-Proton9-27.sha512sum"}]}
+    _tar, _sha = _upd.select_ge_proton_assets(_old, "x86_64")
+    assert _tar["name"] == "GE-Proton9-27.tar.gz", "formato antigo sem sufixo deve ser aceito"
+    assert _upd.ge_proton_meets_minimum("GE-Proton11-16")
+    assert _upd.ge_proton_meets_minimum("GE-Proton11-19")
+    assert not _upd.ge_proton_meets_minimum("GE-Proton11-15")
+    _digest = "b" * 128
+    assert _upd.parse_sha512sum_text(
+        f"{_digest}  GE-Proton11-19-x86_64.tar.gz\n", "GE-Proton11-19-x86_64.tar.gz"
+    ) == _digest
+    try:
+        _upd.select_ge_proton_assets(
+            {"assets": [{"name": "GE-Proton11-19-x86_64.tar.gz"}]}, "x86_64"
+        )
+        raise AssertionError("sem .sha512sum deveria recusar")
+    except RuntimeError:
+        pass
+
     print(
         json.dumps(
             {
@@ -4737,6 +5080,9 @@ def run_smoke_test(win: SherexLauncherWindow) -> int:
                 "profileAutoSwitchOnControlledSetting": True,
                 "profileAutoSwitchOnPreset": True,
                 "profileLegacyMigration": True,
+                "protonInstallRecommendedButton": True,
+                "protonAutoUpdateLatestPersisted": True,
+                "protonAssetSelection": True,
                 "tabs": win.tabs.count(),
                 "settingsWidgets": len(win.setting_widgets),
                 "bindingActions": len(win.binding_action_order),
