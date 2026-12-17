@@ -240,10 +240,37 @@ fn pressure_figures(card: Option<Figures>) -> Option<Figures> {
 pub(crate) fn fresh_figures() -> Option<Figures> {
     let asked = ASKED.load(Relaxed);
     crate::host::host().and_then(|h| h.video_memory()).map(|[system, used, ..]| Figures {
-        budget: if asked == 0 { system } else { system.min(asked) },
+        budget: budget_of(asked, system, headroom()),
         system,
         used,
     })
+}
+
+/// Sherex AMD 1.17: the budget the layer goes by: the system's, or the launch's where lower, and
+/// with a launch's budget never closer than `headroom` to the system's. The system's budget falls
+/// as other programs take the card (13/12 benchmark, 9 h without a restart, `dwm` at 1.2 GB:
+/// 7,379 at the start, ~6,700 in the mission), and the launch's 6,500 then sat 200 MB from it: a
+/// new area's textures and geometry went 700 MB past, into the PC's memory. Never under three
+/// quarters of the launch's budget.
+fn budget_of(asked: u64, system: u64, headroom: u64) -> u64 {
+    if asked == 0 {
+        return system;
+    }
+    system.min(asked.min(system.saturating_sub(headroom).max(asked / 4 * 3)))
+}
+
+/// Sherex AMD 1.17: `LARP_CARD_HEADROOM_MB` (512 unless set; 0 turns it off).
+fn headroom() -> u64 {
+    static MB: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *MB.get_or_init(|| {
+        std::env::var("LARP_CARD_HEADROOM_MB").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(512)
+    }) << 20
+}
+
+/// Sherex AMD 1.17: the card's use and the system's budget for it now, in bytes (`larp-hle`'s
+/// detail governor).
+pub fn card_use() -> Option<(u64, u64)> {
+    figures().map(|f| (f.used, f.system))
 }
 
 /// The card's memory as the layer goes by it this frame; `None`: the
@@ -291,7 +318,26 @@ pub fn texture_drop() -> u32 {
 /// (LarpCity PR #5691.)
 pub fn band_drop(band: u32) -> u32 {
     BAND_CALLS.fetch_add(1, Relaxed);
-    texture_drop().max(adaptive_drop(PRESSURE_LEVEL.load(Relaxed) as u32, band))
+    band_levels_down(band, texture_drop(), PRESSURE_LEVEL.load(Relaxed) as u32, NEAR_DETAIL.load(Relaxed))
+}
+
+/// Radeon City 0.6.1 (Motatech2009, GPL-3.0), "texturas próximas": com a textura do jogador um nível abaixo, a faixa
+/// mais perto da câmera (3) fica inteira enquanto há folga ([`NEAR_DETAIL`]); a pressão continua mandando.
+fn band_levels_down(band: u32, player: u32, pressure: u32, keep_near: bool) -> u32 {
+    let player = if keep_near && band == 3 && player == 1 { 0 } else { player };
+    player.max(adaptive_drop(pressure, band))
+}
+
+/// Radeon City 0.6.1: a faixa mais perto inteira agora (ligada depois de uns segundos com folga, desligada na primeira
+/// recusa, numa cena ou com a placa a 384 MB do limite do sistema).
+static NEAR_DETAIL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// A folga que liga a prioridade das texturas próximas (a de desligar é 384 MB).
+const NEAR_ROOM: u64 = 512 << 20;
+
+/// `LARP_RC_NEAR_TEXTURES` (ligado sem valor; `0` desliga). Só age com a textura um nível abaixo.
+fn prefer_near_detail() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| !matches!(std::env::var("LARP_RC_NEAR_TEXTURES").ok().as_deref().map(str::trim), Some("0" | "off")))
 }
 
 /// Bands chosen since the start, for the pressure's periodic line.
@@ -521,6 +567,22 @@ pub(crate) fn pressure_tick(frame: u64) {
             "streaming pressure: far streamed textures thinned to level {level} of {MOST_PRESSURE} (0: as the title \
              chooses); the nearest keep their detail longest"
         );
+    }
+    if prefer_near_detail() {
+        let was = NEAR_DETAIL.load(Relaxed);
+        let margin = if was { 384 << 20 } else { NEAR_ROOM };
+        let room = card.as_ref().is_some_and(|f| f.system > 0 && f.used.saturating_add(margin) <= f.system);
+        let active = !crate::framewarp::scene_locked()
+            && budget > 0
+            && pool_milli < 900
+            && refused == 0
+            && room
+            && p.level <= CARD_OVER_MOST
+            && (was || p.calm >= 120);
+        if active != was {
+            NEAR_DETAIL.store(active, Relaxed);
+            tracing::info!(active, pool_milli, "Radeon City texture priority: nearest detail");
+        }
     }
     if let Some((f, interval)) = window.observe(frame, card, refused) {
         let level = p.level;
@@ -1174,5 +1236,30 @@ mod tests {
             run(&mut p, CALM, LOWER_FRAMES << MOST_BOUNCES);
         }
         assert!(p.bounces <= MOST_BOUNCES);
+    }
+}
+
+#[cfg(test)]
+mod sherex_budget_tests {
+    use super::*;
+
+    #[test]
+    fn the_nearest_band_keeps_its_detail_only_with_room_and_one_level_down() {
+        assert_eq!(band_levels_down(3, 1, 0, true), 0);
+        assert_eq!(band_levels_down(2, 1, 0, true), 1);
+        assert_eq!(band_levels_down(3, 1, 0, false), 1);
+        assert_eq!(band_levels_down(3, 2, 0, true), 2);
+        assert_eq!(band_levels_down(3, 1, 4, true), adaptive_drop(4, 3));
+    }
+
+    #[test]
+    fn the_budget_keeps_headroom_under_the_systems() {
+        const MB: u64 = 1 << 20;
+        assert_eq!(budget_of(6500 * MB, 7379 * MB, 512 * MB), 6500 * MB);
+        assert_eq!(budget_of(6500 * MB, 6750 * MB, 512 * MB), 6238 * MB);
+        assert_eq!(budget_of(6500 * MB, 5000 * MB, 512 * MB), 4875 * MB);
+        assert_eq!(budget_of(6500 * MB, 4000 * MB, 512 * MB), 4000 * MB);
+        assert_eq!(budget_of(0, 6750 * MB, 512 * MB), 6750 * MB);
+        assert_eq!(budget_of(6500 * MB, 6750 * MB, 0), 6500 * MB);
     }
 }

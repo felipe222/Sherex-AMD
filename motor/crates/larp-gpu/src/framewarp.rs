@@ -248,6 +248,11 @@ pub fn set_vehicle(on: bool) {
     VEHICLE.store(on, Ordering::Relaxed);
 }
 
+/// Sherex 2.5.28: o jogo travou a câmera (uma cena; `LookInputBlock`, `mouselook`), para `cardmem`.
+pub(crate) fn scene_locked() -> bool {
+    BLOCK_LOCKED.load(Ordering::Acquire)
+}
+
 #[inline]
 fn look_locked() -> bool {
     BLOCK_LOCKED.load(Ordering::Acquire) || MENU_LOCKED.load(Ordering::Acquire)

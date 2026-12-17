@@ -732,7 +732,195 @@ pub fn screen_effect_kept(effect: ScreenEffect) -> bool {
 
 /// The title's settings manager is hooked: its apply always, its update's
 /// condition if `live` (else every change waits for the next start).
+// Sherex 2.5.28: o governador de detalhe da nossa 2.0-2.4.28 (o launcher já mandava `LARP_DETAIL_GOVERNOR`, a 0.7.6 não
+// tinha). Igual ao de lá, com a distância de desenho da 0.7.6 contada em `governor_apply`.
+// ---- Sherex AMD 1.17: the detail governor ----
+//
+// The card's memory, once past the system's budget, is partly moved by Windows to the PC's and
+// not brought back: the 13/12 test 52 (the hospital) ended 6.7 GB on a 6.9 GB budget with 590 MB
+// moved and 6-7 fps. So before the budget is reached (`GOVERNOR_MARGIN` under it, for
+// `GOVERNOR_HOT` reports in a row) the governor takes a step down: object detail distance
+// (`lod_scale`, given to the title's settings manager as the menu's changes are, [`asking`])
+// 0.75, then 0.5, then the streamed textures a level down (`larp_gpu::cardmem::ask_texture_drop`);
+// with room (`GOVERNOR_ROOM` under the budget for `GOVERNOR_CALM` reports) a step back up. The
+// player's own choices are never raised past and never written: settings.ini stays as the menu
+// left it. `LARP_DETAIL_GOVERNOR=1` (the launcher's "Ajuste automático de detalhe").
+
+const GOVERNOR_MARGIN: u64 = 512 << 20;
+/// Sherex AMD 2.0.28: when this close to the system's budget, step down on every report (~5 s)
+/// instead of waiting [`GOVERNOR_HOT`] reports, so texture reduction catches spikes before Windows
+/// evicts VRAM to RAM.
+const GOVERNOR_URGENT_MARGIN: u64 = 192 << 20;
+const GOVERNOR_ROOM: u64 = 1024 << 20;
+const GOVERNOR_HOT: u8 = 2;
+const GOVERNOR_CALM: u8 = 6;
+/// Each step's object detail distance (None: the player's) and streamed textures' levels down;
+/// step 4 allows textures 2 levels down during gameplay while keeping lod_scale at 0.5; the last
+/// two steps (`lod_scale 0.25`) are for cutscenes alone ([`governor_scene`]).
+const GOVERNOR_STEPS: [(Option<&str>, u32); 7] = [
+    (None, 0),
+    (Some("0.75"), 0),
+    (Some("0.5"), 0),
+    (Some("0.5"), 1),
+    (Some("0.5"), 2),
+    (Some("0.25"), 1),
+    (Some("0.25"), 2),
+];
+/// The lowest step out of a scene, and the step a scene starts at with the card near its budget.
+const GOVERNOR_GAME_MOST: usize = 4;
+const GOVERNOR_SCENE_START: usize = 6;
+/// In a scene, the card counts as near its budget this far under it (a scene loads its set in a
+/// few seconds; the 13/12 test 53 reached 7.56 GB on a 7.02 GB budget in a 33 s cutscene, at
+/// step 3, the RT at 1.3 GB).
+// (Test 54: started at step 4 with 1 GB, the scenes still went 373 MB past the budget and ran at
+// 12.6 fps against 14.3 out of them: the scene's last step at once, from 1.5 GB under it.)
+const GOVERNOR_SCENE_MARGIN: u64 = 1536 << 20;
+
+/// The governor: its step, and reports in a row near the budget and with room.
+static GOVERNOR: Mutex<(usize, u8, u8)> = Mutex::new((0, 0, 0));
+/// Sherex AMD 1.17: a scene now (the title's lock of the camera's look, `mouselook`).
+static GOVERNOR_IN_SCENE: AtomicBool = AtomicBool::new(false);
+
+/// Sherex AMD 1.17: the title locked (`locked`) or freed the camera's look (`mouselook`): a scene
+/// that starts with the card near its budget takes the scene's steps at once, before its loads.
+pub fn governor_scene(locked: bool) {
+    GOVERNOR_IN_SCENE.store(locked, Ordering::Release);
+    if !locked || !governor_on() {
+        return;
+    }
+    let Some((used, system)) = larp_gpu::cardmem::card_use() else { return };
+    if system == 0 || used.saturating_add(GOVERNOR_SCENE_MARGIN) <= system {
+        return;
+    }
+    let step = {
+        let mut g = GOVERNOR.lock().unwrap_or_else(|e| e.into_inner());
+        if g.0 >= GOVERNOR_SCENE_START {
+            return;
+        }
+        *g = (GOVERNOR_SCENE_START, 0, 0);
+        GOVERNOR_SCENE_START
+    };
+    governor_apply(step, used, system);
+}
+
+fn governor_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = std::env::var("LARP_DETAIL_GOVERNOR").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true"));
+        if on {
+            println!("settings       detail governor on: object detail and texture levels go down before the card's budget, back with room (LARP_DETAIL_GOVERNOR)");
+        }
+        on
+    })
+}
+
+/// Sherex AMD 1.17: the governor's next step from `step`, with the card `near` its budget,
+/// `urgent` (right at the budget cliff, stepping every report), or with `room`, and the reports in
+/// a row of each (`hot`, `calm`, updated).
+fn governor_next(step: usize, hot: &mut u8, calm: &mut u8, near: bool, urgent: bool, room: bool, scene: bool) -> usize {
+    // Out of a scene, its own steps go at once.
+    if !scene && step > GOVERNOR_GAME_MOST {
+        *hot = 0;
+        *calm = 0;
+        return GOVERNOR_GAME_MOST;
+    }
+    let most = if scene { GOVERNOR_STEPS.len() - 1 } else { GOVERNOR_GAME_MOST };
+    if near || urgent {
+        *calm = 0;
+        *hot = hot.saturating_add(1);
+        // In a scene or right at the budget cliff, step every report: loads come fast.
+        if (*hot >= GOVERNOR_HOT || scene || urgent) && step < most {
+            *hot = 0;
+            return step + 1;
+        }
+    } else if room && !scene {
+        *hot = 0;
+        *calm = calm.saturating_add(1);
+        if *calm >= GOVERNOR_CALM && step > 0 {
+            *calm = 0;
+            return step - 1;
+        }
+    } else {
+        *hot = 0;
+        *calm = 0;
+    }
+    step
+}
+
+/// One look of the governor, with each report (`larp_gpu::on_every_report`).
+fn governor_tick() {
+    if !governor_on() {
+        return;
+    }
+    let Some((used, system)) = larp_gpu::cardmem::card_use() else { return };
+    if system == 0 {
+        return;
+    }
+    let scene = GOVERNOR_IN_SCENE.load(Ordering::Acquire);
+    let margin = if scene { GOVERNOR_SCENE_MARGIN } else { GOVERNOR_MARGIN };
+    let near = used.saturating_add(margin) > system;
+    let urgent = !scene && used.saturating_add(GOVERNOR_URGENT_MARGIN) > system;
+    let room = used.saturating_add(GOVERNOR_ROOM) < system;
+    let step = {
+        let mut g = GOVERNOR.lock().unwrap_or_else(|e| e.into_inner());
+        let (step, hot, calm) = &mut *g;
+        let next = governor_next(*step, hot, calm, near, urgent, room, scene);
+        if next == *step {
+            return;
+        }
+        *step = next;
+        next
+    };
+    governor_apply(step, used, system);
+}
+
+/// Gives step `step`'s object detail and texture levels, never above the player's own.
+fn governor_apply(step: usize, used: u64, system: u64) {
+    let (lod, levels_down) = GOVERNOR_STEPS[step];
+    let mut said = Vec::new();
+    let mut guard = state();
+    if let Some(s) = guard.as_mut() {
+        // Sherex (2.5.28): com a distância de desenho da 0.7.6 (`LARP_DRAW_SCALE`, a Light4 põe 40% em 8 GB), o
+        // valor que vale sem escolha do jogador é o do título vezes ela: o passo só entra se for mais baixo que isso
+        // (senão "0,75" subiria o detalhe).
+        let draw = draw_scale_value(&s.opts);
+        if let Some(o) = s.opts.iter_mut().find(|o| o.def.key == "lod_scale") {
+            let title = o.title.map(|t| draw.map_or(t, |d| (t * d).clamp(0.15, 4.0)));
+            let value = |pick: Pick| pick.map(|i| o.def.choices[i].value).or(title).unwrap_or(1.0);
+            let mine = value(o.wanted);
+            let pick = lod
+                .and_then(|text| o.def.choices.iter().position(|c| c.text == text))
+                .filter(|&i| o.def.choices[i].value < mine)
+                .map(Some)
+                .unwrap_or(o.wanted);
+            if pick != o.running {
+                o.queued = Some(pick);
+                QUEUED.store(true, Ordering::Release);
+            }
+            said.push(format!("object detail {}", o.text(pick)));
+        }
+        if let Some(o) = s.opts.iter().find(|o| o.def.key == "texture_detail") {
+            let mine = o.wanted.map_or(0, |i| o.def.choices[i].value as u32);
+            let levels = mine.max(levels_down);
+            larp_gpu::cardmem::ask_texture_drop(levels);
+            said.push(format!("textures {levels} levels down"));
+        }
+    }
+    drop(guard);
+    println!(
+        "settings       detail governor: step {step} of {}{}: {} (card {} of {} MB)",
+        GOVERNOR_STEPS.len() - 1,
+        if GOVERNOR_IN_SCENE.load(Ordering::Acquire) { " (a scene)" } else { "" },
+        said.join(", "),
+        used >> 20,
+        system >> 20
+    );
+}
+
 pub fn hooked(manager: &'static SettingsManager, live: bool) {
+    // Sherex AMD 1.17: the detail governor looks with each report.
+    static GOVERNED: std::sync::Once = std::sync::Once::new();
+    GOVERNED.call_once(|| larp_gpu::on_every_report(governor_tick));
     if let Some(s) = state().as_mut() {
         s.manager = Some(manager);
         s.live = live;

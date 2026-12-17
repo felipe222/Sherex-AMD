@@ -16051,6 +16051,10 @@ impl Meter {
         crate::nullviews::line(frames);
         crate::overlay::perf::second(card_clock_line(frames, ms), copy_mb);
         crate::hostmem::second();
+        // Sherex AMD (VIctory 8 GB): a reserva da memória da placa para o jogo (`LARP_VRAM_RESERVE_PCT`, o launcher põe 85).
+        if let (Some(f), Some(h)) = (crate::cardmem::figures(), crate::host::host()) {
+            h.reserve_video_memory(f.budget);
+        }
         crate::heaps::second();
         crate::heapfeed::line(frames);
         crate::shadow::object_direct_line(frames);
@@ -17074,6 +17078,49 @@ impl Host {
     /// Both of the system's memory groups for this process, in bytes: for
     /// the card's own memory and then for the PC's memory shared with the
     /// card, the budget, the use, what could still be reserved and what
+    /// Sherex AMD (VIctory 8 GB): `LARP_VRAM_RESERVE_PCT` (1 to 95; unset or 0: nothing reserved, as
+    /// before): asks the system to keep that share of `budget` (the card's budget the layer goes by)
+    /// resident for this process (`SetVideoMemoryReservation`), at most what it says could still be
+    /// reserved; set again when the amount wanted moves by 256 MB or more. On an 8 GB card with other
+    /// programs growing (dwm, OBS) the system moved the game's memory to the PC's and never moved it
+    /// back: the frames then waited 3.5 -> 22 ms for the card at the same draws.
+    pub(crate) fn reserve_video_memory(&self, budget: u64) {
+        static PCT: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+        let pct = *PCT.get_or_init(|| {
+            std::env::var("LARP_VRAM_RESERVE_PCT")
+                .ok()
+                .and_then(|v| v.trim().parse::<u64>().ok())
+                .map_or(0, |p| p.min(95))
+        });
+        if pct == 0 {
+            return;
+        }
+        let Some(adapter) = self.adapter.as_ref() else { return };
+        let mut own = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
+        // SAFETY: a plain query that fills our structure.
+        if unsafe { adapter.QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &mut own) }.is_err() {
+            return;
+        }
+        let want = (budget / 100 * pct).min(own.AvailableForReservation);
+        static LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let last = LAST.load(std::sync::atomic::Ordering::Relaxed);
+        if last != 0 && last.abs_diff(want) < (256u64 << 20) {
+            return;
+        }
+        LAST.store(want.max(1), std::sync::atomic::Ordering::Relaxed);
+        // SAFETY: a plain call on the host adapter.
+        let done = unsafe { adapter.SetVideoMemoryReservation(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, want) };
+        tracing::info!(
+            pct,
+            want_mb = want >> 20,
+            could_mb = own.AvailableForReservation >> 20,
+            budget_mb = budget >> 20,
+            system_budget_mb = own.Budget >> 20,
+            ok = done.is_ok(),
+            "card memory: reservation of the card's memory for the game (LARP_VRAM_RESERVE_PCT)"
+        );
+    }
+
     /// is reserved (the layer reserves none).
     pub(crate) fn video_memory_groups(&self) -> Option<[[u64; 4]; 2]> {
         let adapter = self.adapter.as_ref()?;

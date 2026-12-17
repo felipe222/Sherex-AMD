@@ -1294,12 +1294,12 @@ function updateQuickGraphics(): void {
 }
 
 /* Sherex AMD: graphics presets (Ultra / Alto / Médio / Baixo), from the launcher's `presets`. */
-type PresetTier = 'maximo' | 'ultra' | 'alto' | 'medio' | 'baixo' | 'minimo'
+type PresetTier = 'maximo' | 'ultra' | 'alto' | 'medio' | 'baixo' | 'minimo' | 'cidade' | 'cidade30'
 let graphicsPresets: { recommended: PresetTier; presets: [PresetTier, [string, string][]][] } | null = null
 const RT_KEYS = new Set(['rt_directional_shadows', 'rt_local_shadows', 'rt_lod_light_shadows', 'rt_dynamic_shadows', 'bvh_quality'])
 
 function presetName(tier: PresetTier): string {
-  return { maximo: t('Max', 'Máximo'), ultra: 'Ultra', alto: t('High', 'Alto'), medio: t('Medium', 'Médio'), baixo: t('Low', 'Baixo'), minimo: t('Minimum', 'Mínimo') }[tier]
+  return { maximo: t('Max', 'Máximo'), ultra: 'Ultra', alto: t('High', 'Alto'), medio: t('Medium', 'Médio'), baixo: t('Low', 'Baixo'), minimo: t('Minimum', 'Mínimo'), cidade: t('City · Near textures', 'Cidade · Texturas próximas'), cidade30: t('City · 30 FPS target', 'Cidade · Meta 30 FPS') }[tier]
 }
 
 function presetHint(tier: PresetTier): string {
@@ -1310,6 +1310,8 @@ function presetHint(tier: PresetTier): string {
     medio: t('8 GB cards (tested on an RX 6600)', 'Placas de 8 GB (testado na RX 6600)'),
     baixo: t('Older cards or 6 GB', 'Placas antigas ou de 6 GB'),
     minimo: t('4 GB cards (RX 6500 XT): coarse textures, no stalls', 'Placas de 4 GB (RX 6500 XT): textura simples, sem engasgar'),
+    cidade: t('Radeon City (RX 7600 8 GB): city at 75%, textures one level down with the nearest kept whole, no frame generation', 'Radeon City (RX 7600 8 GB): cidade em 75%, textura um nível abaixo com a de perto inteira, sem geração de quadros'),
+    cidade30: t('Radeon City: the same with FSR balanced, for 30 real fps', 'Radeon City: o mesmo com FSR equilibrado, para 30 fps de verdade'),
   }[tier]
 }
 
@@ -4921,7 +4923,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     }
     case 'apply-preset': {
       const tier = triggerBtn?.dataset.tier
-      if (tier === 'maximo' || tier === 'ultra' || tier === 'alto' || tier === 'medio' || tier === 'baixo' || tier === 'minimo') applyPreset(tier)
+      if (tier === 'maximo' || tier === 'ultra' || tier === 'alto' || tier === 'medio' || tier === 'baixo' || tier === 'minimo' || tier === 'cidade' || tier === 'cidade30') applyPreset(tier)
       break
     }
     case 'open-clean':

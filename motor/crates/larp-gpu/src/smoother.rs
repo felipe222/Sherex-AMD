@@ -45,6 +45,7 @@ pub(crate) fn copy_idle_ms(normal: u64) -> u64 {
 // Keep the native required-load pool intact. Never rewrite live counters.
 pub(crate) fn preset(asked: u64, process: u64, physical: u64, amd: bool) -> u64 {
     if amd
+        && stream_preset_on()
         && asked == 2800 << 20
         && (4 << 30..=8 << 30).contains(&physical)
         && (4 << 30..=8 << 30).contains(&process)
@@ -53,6 +54,18 @@ pub(crate) fn preset(asked: u64, process: u64, physical: u64, amd: bool) -> u64 
         return asked.min((process / 3) & !0xffff);
     }
     asked
+}
+
+/// Sherex 2.5.28: o corte do orçamento de streaming (2800 MB -> um terço da placa) fica fora quando o governador de detalhe
+/// nosso cuida da VRAM (`LARP_DETAIL_GOVERNOR=1`, o launcher liga em 8 GB): com o orçamento menor as texturas entram
+/// atrasadas (a "massinha"). `LARP_SMOOTHER_PRESET=1` força o corte, `=0` tira sempre.
+fn stream_preset_on() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| match std::env::var("LARP_SMOOTHER_PRESET").ok().as_deref().map(str::trim) {
+        Some("1" | "on") => true,
+        Some("0" | "off") => false,
+        _ => !std::env::var("LARP_DETAIL_GOVERNOR").is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true")),
+    })
 }
 
 pub(crate) fn level_now() -> u8 {
@@ -204,7 +217,7 @@ fn target_and_unknown_figures() {
     assert_eq!(preset(1800 << 20, budget, 8 << 30, true), 1800 << 20);
     assert_eq!(preset(2800 << 20, budget, 8 << 30, false), 2800 << 20);
     assert_eq!(preset(2800 << 20, 0, 8 << 30, true), 2800 << 20);
-    if enabled() {
+    if enabled() && stream_preset_on() {
         assert_eq!(preset(2800 << 20, budget, 8 << 30, true), 2000 << 20);
     }
     // The squeeze shortens the empty-heap age as it climbs.

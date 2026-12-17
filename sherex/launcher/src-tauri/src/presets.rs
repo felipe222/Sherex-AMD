@@ -19,10 +19,14 @@ pub enum Tier {
     Medio,
     Baixo,
     Minimo,
+    /// Sherex 2.5.28: os perfis do Radeon City 0.6.0 (Motatech2009, feitos numa RX 7600 8 GB), no F10 daqui.
+    Cidade,
+    Cidade30,
 }
 
 impl Tier {
-    pub const ALL: [Tier; 6] = [Tier::Maximo, Tier::Ultra, Tier::Alto, Tier::Medio, Tier::Baixo, Tier::Minimo];
+    pub const ALL: [Tier; 8] =
+        [Tier::Maximo, Tier::Ultra, Tier::Alto, Tier::Medio, Tier::Baixo, Tier::Minimo, Tier::Cidade, Tier::Cidade30];
 
     /// The preset's options, in the title's settings.ini names and values.
     pub fn settings(self) -> &'static [(&'static str, &'static str)] {
@@ -33,6 +37,8 @@ impl Tier {
             Tier::Medio => MEDIO,
             Tier::Baixo => BAIXO,
             Tier::Minimo => MINIMO,
+            Tier::Cidade => CIDADE,
+            Tier::Cidade30 => CIDADE30,
         }
     }
 }
@@ -155,6 +161,54 @@ const MEDIO: &[(&str, &str)] = &[
     // uglier and gave nothing, 11-12/12): base 30 -> 60 shown. Not on 4-6 GB cards (its memory).
     ("frame_generation", "2x"),
     ("frame_generator", "xess"),
+];
+
+/// Sherex 2.5.28: "Cidade · Texturas próximas" do Radeon City 0.6.0: o Médio com a cidade (pedestres e tráfego) em
+/// 75%, a distância de desenho em 80% (o F10 não tem 75), a textura um nível abaixo com a faixa perto da câmera inteira
+/// enquanto há folga (o motor, `LARP_RC_NEAR_TEXTURES`) e sem geração de quadros (a meta dele é 30 fps de verdade).
+const CIDADE: &[(&str, &str)] = &[
+    ("upscaler", "fsr"),
+    ("upscaler_mode", "quality"),
+    ("texture_detail", "1 level down"),
+    ("directional_shadow_quality", "medium"),
+    ("mirror_quality", "low"),
+    ("particle_quality", "low"),
+    ("reflection_quality", "low"),
+    ("volumetrics_quality", "medium"),
+    ("water_quality", "medium"),
+    ("alpha_transmission", "medium"),
+    ("decal_quality", "medium"),
+    ("deepsurface_quality", "medium"),
+    ("grass_lod", "0.5"),
+    ("depth_of_field", "off"),
+    ("reflex", "off"),
+    ("draw_scale", "80%"),
+    ("crowd_density", "75%"),
+    ("traffic_density", "75%"),
+    ("frame_generation", "off"),
+];
+
+/// Sherex 2.5.28: "Cidade · Meta de 30 FPS" do Radeon City 0.6.0: o de cima com o FSR em equilibrado (58% no dele).
+const CIDADE30: &[(&str, &str)] = &[
+    ("upscaler", "fsr"),
+    ("upscaler_mode", "balanced"),
+    ("texture_detail", "1 level down"),
+    ("directional_shadow_quality", "medium"),
+    ("mirror_quality", "low"),
+    ("particle_quality", "low"),
+    ("reflection_quality", "low"),
+    ("volumetrics_quality", "medium"),
+    ("water_quality", "medium"),
+    ("alpha_transmission", "medium"),
+    ("decal_quality", "medium"),
+    ("deepsurface_quality", "medium"),
+    ("grass_lod", "0.5"),
+    ("depth_of_field", "off"),
+    ("reflex", "off"),
+    ("draw_scale", "80%"),
+    ("crowd_density", "75%"),
+    ("traffic_density", "75%"),
+    ("frame_generation", "off"),
 ];
 
 /// Cards under 8 GB or older ones (RX 5000, RX 400/500, RX 6500 XT): everything low, the upscaler
