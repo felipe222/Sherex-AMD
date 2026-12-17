@@ -1664,6 +1664,52 @@ def find_installed_ge_proton(name: str, install_dir: Path) -> Path | None:
     return None
 
 
+_GE_PROTON_DIR_RE = re.compile(
+    r"^GE-Proton(\d+)-(\d+)(?:-(\d+))?(?:-(?:x86_64|aarch64|arm64))?$",
+    re.IGNORECASE,
+)
+
+
+def remove_older_ge_proton_versions(
+    install_dir: Path, keep_name: str
+) -> tuple[list[str], list[str]]:
+    """Apaga GE-Proton antigos/duplicados de `install_dir`, mantendo `keep_name`.
+
+    Só mexe em pastas diretas de `install_dir` com nome `GE-Proton<versão>`
+    (sufixo de arquitetura opcional) que pareçam uma instalação de verdade
+    (têm `proton` ou `compatibilitytool.vdf`) e sejam mais antigas que a
+    versão mantida — ou duplicata da mesma versão com outro nome. Versões
+    mais novas, symlinks, `LegacyRuntime` e qualquer outra ferramenta ficam
+    intactos. Retorna (removidas, erros); erro ao apagar uma não impede as
+    outras nem invalida a instalação nova.
+    """
+    keep_key = ge_proton_version_key(keep_name)
+    if keep_key is None or not install_dir.is_dir():
+        return [], []
+    removed: list[str] = []
+    errors: list[str] = []
+    for cand in sorted(install_dir.iterdir(), key=lambda p: p.name.lower()):
+        if cand.name == keep_name or cand.is_symlink() or not cand.is_dir():
+            continue
+        m = _GE_PROTON_DIR_RE.match(cand.name)
+        if not m:
+            continue
+        key = (int(m.group(1)), int(m.group(2)), int(m.group(3) or 0))
+        if key > keep_key:
+            continue
+        if not (
+            (cand / "proton").is_file()
+            or (cand / "compatibilitytool.vdf").is_file()
+        ):
+            continue
+        try:
+            shutil.rmtree(cand)
+            removed.append(cand.name)
+        except OSError as exc:
+            errors.append(f"{cand.name}: {exc}")
+    return removed, errors
+
+
 def default_ge_proton_install_dir() -> Path:
     return Path.home() / ".local/share/Steam/compatibilitytools.d"
 
@@ -1900,7 +1946,33 @@ def cmd_install_proton(args: argparse.Namespace) -> int:
         "reused": existing is not None,
         "published": str(release.get("published_at") or ""),
         "url": str(release.get("html_url") or f"https://github.com/{GE_PROTON_REPO}/releases/tag/{tag}"),
+        "removedOldVersions": [],
     }
+
+    def cleanup_old_versions() -> None:
+        """Depois do novo garantido, apaga os GE-Proton anteriores da pasta.
+
+        Nunca roda em --check nem antes da instalação nova estar válida:
+        se algo falhar no caminho, o Proton anterior continua lá.
+        """
+        removed, errors = remove_older_ge_proton_versions(install_dir, name)
+        out["removedOldVersions"] = removed
+        if errors:
+            out["removalErrors"] = errors
+        if removed:
+            _emit_progress(
+                progress,
+                f"[cleanup] Versões anteriores removidas: {', '.join(removed)} (100%)"
+                if lang == "pt"
+                else f"[cleanup] Previous versions removed: {', '.join(removed)} (100%)",
+            )
+        if errors:
+            _emit_progress(
+                progress,
+                f"[cleanup] Não consegui remover: {'; '.join(errors)} (100%)"
+                if lang == "pt"
+                else f"[cleanup] Could not remove: {'; '.join(errors)} (100%)",
+            )
 
     if not meets_minimum:
         msg = (
@@ -1915,6 +1987,10 @@ def cmd_install_proton(args: argparse.Namespace) -> int:
         raise RuntimeError(msg)
 
     if check_only or existing is not None:
+        if existing is not None and not check_only:
+            # Última já instalada: ainda assim limpa as anteriores que
+            # ficaram acumuladas na pasta de destino.
+            cleanup_old_versions()
         if existing is not None:
             _emit_progress(
                 progress,
@@ -1986,6 +2062,7 @@ def cmd_install_proton(args: argparse.Namespace) -> int:
                 out.update(
                     {"path": str(winner), "alreadyInstalled": True, "installed": True, "reused": True}
                 )
+                cleanup_old_versions()
                 print(json.dumps(out, indent=2, ensure_ascii=False))
                 return 0
             # Pasta incompleta com o mesmo nome: preserva renomeando, sem apagar.
@@ -2007,6 +2084,7 @@ def cmd_install_proton(args: argparse.Namespace) -> int:
             "reused": False,
         }
     )
+    cleanup_old_versions()
     _emit_progress(
         progress,
         f"[done] {name} instalado em {dest} (100%)"
