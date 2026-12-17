@@ -556,9 +556,18 @@ def finalize_heroic_direct_entry(root: Path, res: dict[str, Any], title: str = H
 
     if lib_path.is_file():
         lib_data = json.loads(lib_path.read_text(encoding="utf-8"))
+        games = lib_data.get("games", [])
         changed = False
-        for game in lib_data.get("games", []):
-            if isinstance(game, dict) and game.get("app_name") == app_name:
+        root_str = str(root)
+        same_exes = {str(root / "sherex-linux.sh"), str(root / "vodka.exe")}
+        deduped_games: list[Any] = []
+        dup_apps: list[str] = []
+        for game in games:
+            if not isinstance(game, dict):
+                deduped_games.append(game)
+                continue
+            g_app = str(game.get("app_name") or "").strip()
+            if g_app == app_name:
                 target_title = (title or HEROIC_GAME_TITLE).strip() or HEROIC_GAME_TITLE
                 if game.get("title") != target_title:
                     game["title"] = target_title
@@ -569,9 +578,30 @@ def finalize_heroic_direct_entry(root: Path, res: dict[str, Any], title: str = H
                 if art_square_uri and game.get("art_square") != art_square_uri:
                     game["art_square"] = art_square_uri
                     changed = True
-                break
+                deduped_games.append(game)
+                continue
+            g_folder = str(game.get("folder_name") or "")
+            g_exe = str((game.get("install") or {}).get("executable") or "")
+            if g_folder == root_str or g_exe in same_exes:
+                if g_app:
+                    dup_apps.append(g_app)
+                changed = True
+                continue
+            deduped_games.append(game)
         if changed:
+            lib_data["games"] = deduped_games
             lib_path.write_text(json.dumps(lib_data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        for dup_app in dup_apps:
+            for orphan in (
+                heroic_dir / "GamesConfig" / f"{dup_app}.json",
+                icons_dir / f"{dup_app}-cover.jpg",
+                icons_dir / f"{dup_app}.jpg",
+            ):
+                if orphan.is_file():
+                    try:
+                        orphan.unlink()
+                    except OSError:
+                        pass
 
     gc_dir = heroic_dir / "GamesConfig"
     gc_dir.mkdir(parents=True, exist_ok=True)
@@ -2267,6 +2297,11 @@ class SherexLauncherWindow(QMainWindow):
             "--lang",
             self._lang(),
         ]
+        existing = detect_heroic_entry(self.paths["root"], self._heroic_title())
+        if existing is not None:
+            existing_app = str(existing[1].get("app_name") or "").strip()
+            if existing_app:
+                args.extend(["--app-name", existing_app])
         cover_path = self.paths["root"] / "heroic-cover.jpg"
         if cover_path.is_file():
             args.extend(["--cover", cover_path.resolve().as_uri()])
@@ -4309,6 +4344,11 @@ def run_smoke_test(win: SherexLauncherWindow) -> int:
     h_args = win._heroic_plan_args(notify=False)
     assert "--platform" in h_args and h_args[h_args.index("--platform") + 1] == "linux", f"h_args inválido: {h_args}"
     assert "--executable" in h_args and h_args[h_args.index("--executable") + 1] == str(win.paths["wrapper"]), f"executável inválido: {h_args}"
+    existing_heroic = detect_heroic_entry(win.paths["root"], win._heroic_title())
+    if existing_heroic is not None:
+        expected_app = str(existing_heroic[1].get("app_name") or "").strip()
+        if expected_app:
+            assert "--app-name" in h_args and h_args[h_args.index("--app-name") + 1] == expected_app, f"--app-name esperado {expected_app} em {h_args}"
     if (win.paths["root"] / "heroic-cover.jpg").is_file():
         assert "--cover" in h_args, f"--cover ausente em {h_args}"
 
@@ -4322,6 +4362,9 @@ def run_smoke_test(win: SherexLauncherWindow) -> int:
     if win.launch_widgets["vramSaver"][1].isChecked():
         assert not win.launch_widgets["waterFix"][1].isEnabled(), "waterFix deve ficar desabilitado com vramSaver ligado"
         assert not win.lbl_waterfix_hint.isHidden(), "lbl_waterfix_hint deve aparecer com vramSaver ligado"
+    else:
+        assert win.launch_widgets["waterFix"][1].isEnabled(), "waterFix deve ficar habilitado com vramSaver desligado"
+        assert win.lbl_waterfix_hint.isHidden(), "lbl_waterfix_hint deve ficar oculto com vramSaver desligado"
 
     print(
         json.dumps(
@@ -4338,6 +4381,7 @@ def run_smoke_test(win: SherexLauncherWindow) -> int:
                 "classicPcDefault": True,
                 "wheelScrollBlockedOnControls": True,
                 "heroicDirectLinuxShortcut": True,
+                "heroicDedupFixed": True,
                 "presetSelectionFixed": True,
                 "runtimesCount": len(win.bootstrap.get("runtimes", [])),
                 "saveButtonsRemaining": len(save_buttons),
