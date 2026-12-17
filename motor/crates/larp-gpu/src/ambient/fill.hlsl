@@ -25,15 +25,15 @@ cbuffer Set : register(b0) {
     uint heap_size;  // descritores do heap de vistas (2.097.152 na AMD)
     uint frame;      // quadros apresentados
     float level;     // fração da luz de fora que um interior recebe
-    uint cb;         // a variante _CB do passo (saída em outra posição)
+    uint bits;       // bit 0: a variante _CB do passo (saída em outra posição); bit 1: cores de diagnóstico; bit 2: traçado
     float strength;  // força da oclusão
     float radius;    // raio da oclusão de canto, em metros
     float ref_min;   // limites da luz de fora usada como referência
     float ref_max;
-    uint debug;      // 1: a luz de preenchimento sai verde e o reflexo áspero magenta (para ver o mapa de interior)
+    float warmth;    // a cor do preenchimento: 0 neutra, acima morna (0,5: a de antes), abaixo fria (painel F10)
     float most;      // o teto da luz indireta do interior, em múltiplos do preenchimento
     float room_level; // fração da luz do próprio cômodo (a grade de `radiance.hlsl`) que vira preenchimento
-    uint traced;     // 1: os raios das sondas são traçados na tela (`probetrace.hlsl`): a luz indireta é de verdade, sem teto
+    float hemi_k;    // quanto a luz de cima pesa mais que a de baixo (0,35; painel F10)
     float rough_k;   // o teto do reflexo áspero, em múltiplos da luz difusa do ponto (0: sem teto; painel F10)
     float ref_speed; // quanto a referência de luz anda por quadro (0,03: ~2 s; painel F10)
 };
@@ -244,10 +244,10 @@ groupshared uint gs_min_z;
 [RootSignature(RS)]
 [numthreads(8, 8, 1)]
 void main(uint3 at : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi : SV_GroupIndex) {
-    RWTexture2D<uint> light = ResourceDescriptorHeap[slot_of(base1, cb != 0u ? AT_LIGHT_CB : AT_LIGHT)];
+    RWTexture2D<uint> light = ResourceDescriptorHeap[slot_of(base1, (bits & 1u) != 0u ? AT_LIGHT_CB : AT_LIGHT)];
     Texture2D<float> depth = ResourceDescriptorHeap[slot_of(base0, AT_DEPTH)];
     Texture2D<uint2> stencil = ResourceDescriptorHeap[slot_of(base0, AT_STENCIL)];
-    RWTexture2D<uint> rough = ResourceDescriptorHeap[slot_of(base1, cb != 0u ? AT_ROUGH_CB : AT_ROUGH)];
+    RWTexture2D<uint> rough = ResourceDescriptorHeap[slot_of(base1, (bits & 1u) != 0u ? AT_ROUGH_CB : AT_ROUGH)];
     uint w = 0u, h = 0u, dw = 0u, dh = 0u, sw = 0u, sh = 0u, rw = 0u, rh = 0u;
     rough.GetDimensions(rw, rh);
     light.GetDimensions(w, h);
@@ -362,7 +362,7 @@ void main(uint3 at : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi : SV_G
     bool bad = !ok3(was) || any(was < 0.0);
 
     if (!interior) {
-        if (traced != 0u && !bad && rw == w && rh == h) soften_rough(rough, p, energy(was));
+        if ((bits & 4u) != 0u && !bad && rw == w && rh == h) soften_rough(rough, p, energy(was));
         // Só entra na média da luz de fora (um pixel em 16).
         if (!bad && (p.x & 3) == 0 && (p.y & 3) == 0) {
             uint ignored;
@@ -374,13 +374,13 @@ void main(uint3 at : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi : SV_G
 
     float px = min(radius * size.y / (2.0 * gs_tan_y * max(c.z, 1e-3)), 128.0);
     float ao = compute_ao(depth, p, size, dsize, c, n, noise_at(p), px);
-    float hemi = 0.65 + 0.35 * saturate(n.y * 0.5 + 0.5);
+    float hemi = (1.0 - hemi_k) + hemi_k * saturate(n.y * 0.5 + 0.5);
     // A maior das duas: a luz de fora (de dia) ou a do próprio cômodo (as lâmpadas, de noite), com a cor dela.
-    float3 fill = max(gs_ref * level * float3(1.0, 0.97, 0.92), gs_room * room_level) * hemi * ao;
+    float3 fill = max(gs_ref * level * max(float3(1.0, 1.0 - 0.06 * warmth, 1.0 - 0.16 * warmth), 0.2), gs_room * room_level) * hemi * ao;
     // O reflexo áspero tem o tamanho da luz; outro tamanho é outra textura: não mexe.
     bool has_rough = rw == w && rh == h;
     bool sampled = (p.x & 3) == 0 && (p.y & 3) == 0;
-    if (debug != 0u) {
+    if ((bits & 2u) != 0u) {
         light[p] = pack(float3(0.0, max(gs_ref * level, 0.05) * 6.0, 0.0));
         if (has_rough) rough[p] = pack(float3(1.0, 0.0, 1.0) * max(gs_ref * level, 0.05) * 6.0);
         count(CTR_INT, sampled);
@@ -395,7 +395,7 @@ void main(uint3 at : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi : SV_G
     float has_e = energy(cur);
     float cap = max(est * most, 0.06);
     bool capped = false;
-    if (traced != 0u) {
+    if ((bits & 4u) != 0u) {
         // Traçada na tela, a luz indireta é a da cena: nada é cortado (o teto pelo preenchimento a esmagava, teste 15).
     } else if (is_sky_tinted(cur) && has_e > est * 1.25) {
         float target = min(has_e, cap * 0.75);
@@ -419,7 +419,7 @@ void main(uint3 at : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi : SV_G
         bool sp_bad = !ok3(sp) || any(sp < 0.0);
         float sp_e = sp_bad ? 0.0 : energy(sp);
         float sp_cap = max(0.85 * most * est, 0.025);
-        if (traced != 0u) {
+        if ((bits & 4u) != 0u) {
             rough_capped = soften_rough(rough, p, max(energy(outc), est));
         } else if (sp_bad || sp_e > sp_cap || (is_sky_tinted(sp) && sp_e > est * 1.15)) {
             float scale = sp_cap / max(sp_e, 1e-6);

@@ -9,6 +9,11 @@
 // próprio jogo faz, como faria com o RT. O que não bate em nada dentro de casa recebe a luz do cômodo (a grade da cena);
 // fora, fica o céu do jogo.
 //
+// A memória de luz (16/12, ideia do usuário: "se a nossa iluminação também tivesse um espaço na memória"): um despacho
+// antes do traçado (bit 0 de `flags`) põe a cor de cada pixel da tela guardada nos cubos do mundo onde ele está, em 3
+// grades de tamanho fixo (`cam.hlsli`). O raio que sai da tela ou passa para trás do que a tela não mostra procura
+// nelas: a luz do que já foi visto continua lá quando sai da tela (era o pisca ao virar a câmera e de longe).
+//
 // Porte (GPL-3.0) de `clean_probe_raymiss` do ReVIctory (ReTerryDavis/ReVIctory, crates/victory-gpu/src/ambient/
 // hlsl_ext.rs): as posições ((1, 96) os cabeçalhos das sondas, 12 bytes {px | py << 13, profundidade linear, normal};
 // (0, 56) as direções dos raios, octaedro 13+13 bits no mundo; (1, 104) a distância; (1, 112) a luz, R9G9B9E5; (1, 72) as
@@ -30,7 +35,14 @@ cbuffer Set : register(b0) {
     float max_dist;   // até onde o raio anda, em metros
     uint steps;       // passos do raio
     float knee;       // o joelho do brilho do raio, em múltiplos da referência (2: painel F10)
-    uint pad1; uint pad2; uint pad3; uint pad4; uint pad5; uint pad6;
+    uint flags;       // bit 0: este despacho enche a memória; bits 1-2: a memória (0 sem, 1 depois da tela, 2 só ela);
+                      // bit 3: variação fixa por raio; bit 4: passos mais perto (s^2); bits 5-7: vezes vista - 1 para valer;
+                      // bits 8-15: passos do raio na memória; bits 16-31: quadros que um cubo vale sem ser visto
+    float cell;       // o cubo da grade fina, em metros
+    float blend;      // quanto da cor nova entra no cubo por quadro
+    float thick_base; // até quanto atrás de uma superfície da tela o raio conta como acerto, perto (m)
+    float thick_far;  // e quanto isso cresce por metro de distância
+    uint grid;        // o lado N de cada grade da memória nos bits 0-15, e quantas grades (1-4) nos bits 16-19
 };
 
 ByteAddressBuffer table_lists : register(t252, space1);
@@ -100,6 +112,29 @@ groupshared uint2 gs_tiles;
 groupshared uint gs_fresh;
 groupshared float gs_knee;
 
+uint side() { return max(grid & 0xffffu, 8u); }
+uint levels() { return clamp((grid >> 16u) & 15u, 1u, 4u); }
+float cell_of(uint lvl) { return cell * exp2(2.0 * float(lvl)); }
+// A grade mais fina cujo cubo de N em volta da câmera ainda tem um ponto a `d` metros sem dar a volta.
+uint level_at(float d) {
+    float half0 = cell * float(side()) * 0.45;
+    uint n = levels();
+    for (uint l = 0u; l + 1u < n; l++) {
+        if (d < half0 * exp2(2.0 * float(l))) return l;
+    }
+    return n - 1u;
+}
+uint cache_key(int3 c, uint lvl) {
+    uint h = uint(c.x) * 73856093u ^ uint(c.y) * 19349663u ^ uint(c.z) * 83492791u ^ (lvl + 1u) * 2654435761u;
+    h ^= h >> 13u; h *= 0x5bd1e995u; h ^= h >> 15u;
+    return h | 1u;
+}
+uint cache_at(int3 c, uint lvl) {
+    int n = int(side());
+    int3 m = ((c % n) + n) % n;
+    return CACHE_AT + (lvl * side() * side() * side() + uint((m.z * n + m.y) * n + m.x)) * 16u;
+}
+
 // O ponto do mundo `p` na tela do quadro guardado: uv e profundidade linear (z <= 0: atrás da câmera).
 float3 project_then(float3 p) {
     Cam c = gs_then;
@@ -119,6 +154,35 @@ float depth_then(float2 uv) {
 float3 radiance_then(float2 uv) {
     uint2 q = min(uint2(uv * float2(LW, LH)), uint2(LW - 1u, LH - 1u));
     return unpack(stats.Load(RADMAP_AT + (q.y * LW + q.x) * 4u));
+}
+
+// Um pixel da tela guardada (320x180) nos cubos do mundo onde ele está, da grade que o tem até a mais grossa.
+void fill_memory(uint pix) {
+    if (pix >= LW * LH) return;
+    float z = asfloat(stats.Load(DEPTHMAP_AT + pix * 4u));
+    if (!cam_ok1(z) || z <= 0.05 || z > 900.0) return;
+    float3 col = unpack(stats.Load(RADMAP_AT + pix * 4u));
+    if (!cam_ok3(col) || any(col < 0.0)) return;
+    Cam c = gs_then;
+    float2 ndc = (float2(pix % LW, pix / LW) + 0.5) / float2(LW, LH) * 2.0 - 1.0;
+    float3 p = c.pos + c.right * (ndc.x * c.tan_x * z) - c.up * (ndc.y * c.tan_y * z) + c.fwd * z;
+    if (!cam_ok3(p)) return;
+    uint forget = flags >> 16u;
+    for (uint l = level_at(length(p - gs_now.pos)); l < levels(); l++) {
+        int3 cc = int3(floor(p / cell_of(l)));
+        uint at = cache_at(cc, l);
+        uint key = cache_key(cc, l);
+        uint4 old = stats.Load4(at);
+        float3 now = col;
+        uint w = 1u;
+        if (old.y == key && frame - old.z <= forget) {
+            float3 was = unpack(old.x);
+            if (cam_ok3(was)) now = lerp(was, col, blend);
+            w = min((old.w & 255u) + 1u, 255u);
+        }
+        stats.Store4(at, uint4(pack(now), key, frame, w));
+    }
+    count(PCTR + 24u, true);
 }
 
 [RootSignature(RS)]
@@ -171,6 +235,10 @@ void main(uint3 at : SV_DispatchThreadID, uint gi : SV_GroupIndex) {
         if (at.x == 0u) stats.Store(PCTR + 28u, gs_max);
     }
     GroupMemoryBarrierWithGroupSync();
+    if ((flags & 1u) != 0u) {
+        if (gs_fresh != 0u) fill_memory(at.x);
+        return;
+    }
     uint ray = at.x;
     if (ray >= gs_max || gs_size.x == 0u || gs_size.y == 0u) return;
     count(PCTR, true);
@@ -204,36 +272,70 @@ void main(uint3 at : SV_DispatchThreadID, uint gi : SV_GroupIndex) {
     count(PCTR + 8u, int_w > 0.5);
 
     bool hit = false;
+    bool from_memory = false;
     float t_hit = 0.0;
     float2 uv_hit = float2(0, 0);
-    if (gs_fresh != 0u) {
+    float3 mem_col = float3(0, 0, 0);
+    uint mem = (flags >> 1u) & 3u;
+    if (gs_now.valid != 0u) {
         Cam c = gs_now;
         float2 ndc = uv0 * 2.0 - 1.0;
         float3 p0 = c.pos + c.right * (ndc.x * c.tan_x * z0) - c.up * (ndc.y * c.tan_y * z0) + c.fwd * z0;
         float3 r = decode_oct13(asuint(dirs.Load(ray).x));
         // Fixo por raio: um raio que muda de resultado a cada quadro pisca na luz indireta (teste 13).
-        float jitter = hash(ray * 9781u + 17u);
+        float jitter = (flags & 8u) != 0u ? hash(ray * 9781u + 17u) : 0.5;
+        bool near_steps = (flags & 16u) != 0u;
+        uint seen_min = ((flags >> 5u) & 7u) + 1u;
         float t_min = 0.08 + 0.01 * z0;
-        uint n = clamp(steps, 4u, 32u);
-        for (uint i = 0u; i < n; i++) {
-            float s = (float(i) + jitter) / float(n);
-            float t = t_min + max_dist * s * s;
-            float3 q = project_then(p0 + r * t);
-            if (q.z <= 0.0 || any(q.xy < 0.0) || any(q.xy > 1.0)) break;
-            float sz = depth_then(q.xy);
-            if (sz > 900.0) continue;
-            float dz = q.z - sz;
-            float thick = 0.25 + 0.06 * sz;
-            if (dz > 0.03 && dz < thick) {
-                hit = true;
-                t_hit = t;
-                uv_hit = q.xy;
-                break;
+        // Onde a tela deixou de saber o que há no caminho (o raio saiu dela ou passou para trás do que ela não mostra).
+        float t_lost = mem == 2u ? t_min : max_dist;
+        if (gs_fresh != 0u && mem != 2u) {
+            uint n = clamp(steps, 4u, 128u);
+            for (uint i = 0u; i < n; i++) {
+                float s = (float(i) + jitter) / float(n);
+                float t = t_min + max_dist * (near_steps ? s * s : s);
+                float3 q = project_then(p0 + r * t);
+                if (q.z <= 0.0 || any(q.xy < 0.0) || any(q.xy > 1.0)) { t_lost = min(t_lost, t); break; }
+                float sz = depth_then(q.xy);
+                if (sz > 900.0) continue;
+                float dz = q.z - sz;
+                float thick = thick_base + thick_far * sz;
+                if (dz > 0.03 && dz < thick) {
+                    hit = true;
+                    t_hit = t;
+                    uv_hit = q.xy;
+                    break;
+                }
+                if (dz >= thick) t_lost = min(t_lost, t);
+            }
+        }
+        if (!hit && mem != 0u && t_lost < max_dist) {
+            uint m = clamp((flags >> 8u) & 255u, 4u, 128u);
+            uint forget = flags >> 16u;
+            float t_from = max(t_lost, t_min + 1.5 * cell_of(level_at(length(p0 - c.pos))));
+            for (uint i = 0u; i < m && t_from < max_dist; i++) {
+                float s = (float(i) + jitter) / float(m);
+                float t = t_from + (max_dist - t_from) * (near_steps ? s * s : s);
+                float3 pw = p0 + r * t;
+                uint l = level_at(length(pw - c.pos));
+                int3 cc = int3(floor(pw / cell_of(l)));
+                uint4 v = stats.Load4(cache_at(cc, l));
+                if (v.y == cache_key(cc, l) && frame - v.z <= forget && (v.w & 255u) >= seen_min) {
+                    float3 got = unpack(v.x);
+                    if (cam_ok3(got) && all(got >= 0.0)) {
+                        hit = true;
+                        from_memory = true;
+                        t_hit = t;
+                        mem_col = got;
+                        break;
+                    }
+                }
             }
         }
     }
     if (hit) {
-        float3 l = radiance_then(uv_hit) * gain;
+        count(PCTR + 20u, from_memory);
+        float3 l = (from_memory ? mem_col : radiance_then(uv_hit)) * gain;
         // Um brilho de lâmpada ou da porta para a rua achado por um raio não estoura a luz indireta: até o joelho fica,
         // acima se aproxima do dobro dele sem degrau.
         float e = energy(l);

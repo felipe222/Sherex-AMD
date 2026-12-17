@@ -855,6 +855,10 @@ mod sampler {
                     rows.push(line(label, value, tone));
                 }
             }
+            // Sherex: a Luzes Sherex e a memória de luz dela (`crate::ambient`).
+            for (label, value) in crate::ambient::overlay_rows() {
+                rows.push(line(label, value, Tone::Value));
+            }
             // Host pipelines made and loaded so far; and, while any is being
             // made, those being made now and those queued behind them (the
             // queue's count holds both).

@@ -15,6 +15,10 @@
 #define DEPTHMAP_AT 1057936u
 #define RADMAP_AT 1288336u
 #define PCTR 1518736u
+// A memória de luz (16/12): até 4 grades de N^3 cubos no mundo (o cubo da fina, x4, x16 e x64), 16 bytes cada {cor
+// R9G9B9E5, chave do cubo, quadro em que foi vista, vezes}, endereçadas em volta (a posição módulo N), depois dos
+// contadores. N e as grades saem do orçamento (`LARP_AMBIENT_MEMORY_MB`, 150 MB: 4 de 132^3).
+#define CACHE_AT 1518768u
 #define LW 320u
 #define LH 180u
 

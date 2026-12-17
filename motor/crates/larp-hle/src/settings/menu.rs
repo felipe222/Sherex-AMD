@@ -62,12 +62,12 @@ const EFFECT_ROWS: usize = 2;
 
 const PICTURE_PAGE: usize = 0;
 const HDR_FX_PAGE: usize = 1;
-/// Sherex: os ajustes da Luzes Sherex (`luz_*`, `larp_gpu::ambient`).
-const LIGHT_PAGE: usize = 2;
-const UNTESTED_PAGE: usize = 3;
-const CONTROLS_PAGE: usize = 4;
+const UNTESTED_PAGE: usize = 2;
+const CONTROLS_PAGE: usize = 3;
+/// Sherex: os ajustes da Luzes Sherex (`luz_*`, `larp_gpu::ambient`), depois de Controls.
+const LIGHT_PAGE: usize = 4;
 const PAGE_COUNT: usize = 5;
-const PAGE_NAMES: [&str; PAGE_COUNT] = ["Picture", "HDR & FX", "Luzes", "Untested", "Controls"];
+const PAGE_NAMES: [&str; PAGE_COUNT] = ["Picture", "HDR & FX", "Untested", "Controls", "Luzes"];
 
 const AIM_SENS_STEPS: &[f32] = &[
     0.0004, 0.0006, 0.0008, 0.0010, 0.0012, 0.0015, 0.0018, 0.0022, 0.0026, 0.0030, 0.0040, 0.0050,
@@ -1171,7 +1171,7 @@ mod tests {
         let picture = keys(PICTURE_PAGE);
         let fx = keys(HDR_FX_PAGE);
         let light = keys(LIGHT_PAGE);
-        assert!(light.iter().all(|key| key.starts_with("luz_")) && light.len() == 22);
+        assert!(light.iter().all(|key| key.starts_with("luz_")) && light.len() == 37);
         let mut actual = [picture.as_slice(), fx.as_slice(), light.as_slice()].concat();
         let mut expected = visible(Page::Picture);
         actual.sort_unstable();
@@ -1202,7 +1202,7 @@ mod tests {
 
     #[test]
     fn title_tabs_fit_with_room_between_spans_on_every_page() {
-        let names = ["Picture", "HDR & FX", "Untested", "Controls"];
+        let names = ["Picture", "HDR & FX", "Untested", "Controls", "Luzes"];
         for page in 0..names.len() {
             let title = title_bar(page);
             assert_eq!(title.spans.len(), names.len() + 1);
@@ -1230,7 +1230,7 @@ mod tests {
     fn page_keys_and_arrows_wrap_and_preserve_scroll_positions() {
         let mut s = menu_with_options();
         assert_eq!(s.menu.page, 0);
-        for page in 0..4 {
+        for page in 0..PAGE_COUNT {
             assert_eq!(s.menu.page, page);
             assert_eq!((s.menu.cursor[page], s.menu.top[page]), (0, 0));
             act_on(&mut s, UP);
@@ -1240,9 +1240,9 @@ mod tests {
         assert_eq!(s.menu.page, 0);
         let positions = (s.menu.cursor, s.menu.top);
         for (action, order) in [
-            (PREV_PAGE, [3, 2, 1, 0]),
-            (RIGHT, [1, 2, 3, 0]),
-            (LEFT, [3, 2, 1, 0]),
+            (PREV_PAGE, [4, 3, 2, 1, 0]),
+            (RIGHT, [1, 2, 3, 4, 0]),
+            (LEFT, [4, 3, 2, 1, 0]),
         ] {
             for page in order {
                 act_on(&mut s, action);

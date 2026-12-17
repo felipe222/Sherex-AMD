@@ -46,7 +46,24 @@ const PROBETRACE: &[u8] = include_bytes!("ambient/probetrace.dxil");
 /// O buffer nosso: o cabeçalho (256 bytes) e o mapa de interior, 8 bytes por tile de 8x8 pixels até 3840x2160.
 /// Depois dele, a grade da luz da cena (`ambient/radiance.hlsl`, 48x27 x 16 bytes) e os três bancos da média dela.
 /// E o que o traçado na tela lê (`ambient/cam.hlsli`): a câmera, a profundidade e a cor da tela em 320x180, os contadores.
-const STATS_BYTES: u64 = 1_518_736 + 32;
+/// Os contadores do traçado acabam em 1_518_768; depois, a memória de luz (`ambient/cam.hlsli`): 4 grades de N^3
+/// cubos de 16 bytes, N pelo orçamento `LARP_AMBIENT_MEMORY_MB` (150 MB: N = 132), lido uma vez ao abrir.
+const MEMORY_AT: u64 = 1_518_736 + 32;
+const MEMORY_LEVELS: u32 = 4;
+
+/// O lado N das grades da memória de luz, pelo orçamento (o buffer é feito uma vez).
+fn memory_side() -> u32 {
+    static SIDE: OnceLock<u32> = OnceLock::new();
+    *SIDE.get_or_init(|| {
+        let bytes = f64::from(number("LARP_AMBIENT_MEMORY_MB", 150.0).clamp(10.0, 600.0)) * 1024.0 * 1024.0;
+        ((bytes / f64::from(MEMORY_LEVELS * 16)).cbrt().floor() as u32).clamp(32, 200)
+    })
+}
+
+fn stats_bytes() -> u64 {
+    let n = u64::from(memory_side());
+    MEMORY_AT + u64::from(MEMORY_LEVELS) * n * n * n * 16
+}
 
 /// O papel de um programa do jogo nisto.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -128,7 +145,7 @@ pub(crate) fn on() -> bool {
 /// Os ajustes do painel F10 (página "Luzes"), pelo nome da variável que cada um já tinha: o índice é o de
 /// `larp_game::settings` (`Target::SherexLight`). `LARP_AMBIENT_FILL`, `_ROUGH`, `_REF_SPEED`, `_RADIANCE` e
 /// `_TRACE_KNEE` são novos (16/12): antes eram fixos no código ou nos shaders.
-pub const KNOBS: [&str; 22] = [
+pub const KNOBS: [&str; 37] = [
     "LARP_AMBIENT_FILL",
     "LARP_AMBIENT_LEVEL",
     "LARP_AMBIENT_MOST",
@@ -151,6 +168,23 @@ pub const KNOBS: [&str; 22] = [
     "LARP_AMBIENT_MIRROR_GLASS",
     "LARP_AMBIENT_GLASS",
     "LARP_AMBIENT_DEBUG",
+    // A memória de luz (`ambient/probetrace.hlsl`) e a espessura do acerto na tela.
+    "LARP_AMBIENT_MEMORY",
+    "LARP_AMBIENT_MEMORY_CELL",
+    "LARP_AMBIENT_MEMORY_SECONDS",
+    "LARP_AMBIENT_MEMORY_BLEND",
+    "LARP_AMBIENT_MEMORY_STEPS",
+    "LARP_AMBIENT_TRACE_THICK",
+    "LARP_AMBIENT_TRACE_THICK_FAR",
+    "LARP_AMBIENT_MEMORY_MB",
+    // Painel 3 (16/12): o resto do que era fixo.
+    "LARP_AMBIENT_REF_MIN",
+    "LARP_AMBIENT_REF_MAX",
+    "LARP_AMBIENT_WARMTH",
+    "LARP_AMBIENT_HEMI",
+    "LARP_AMBIENT_TRACE_JITTER",
+    "LARP_AMBIENT_TRACE_NEAR",
+    "LARP_AMBIENT_MEMORY_SEEN",
 ];
 /// O valor escolhido no painel (bits do f32), ou `u32::MAX`: o da variável de ambiente ou o padrão.
 static PANEL: [AtomicU32; KNOBS.len()] = [const { AtomicU32::new(u32::MAX) }; KNOBS.len()];
@@ -428,10 +462,13 @@ fn pass(device: &ID3D12Device) -> Option<&'static Pass> {
     static PASS: OnceLock<Option<Pass>> = OnceLock::new();
     PASS.get_or_init(|| match make(device) {
         Ok(pass) => {
+            MADE.store(true, Relaxed);
             tracing::info!(
                 level = level(),
                 ao = number("LARP_AMBIENT_AO", 0.8),
                 radius = number("LARP_AMBIENT_RADIUS", 1.5),
+                memoria_lado = memory_side(),
+                memoria_mb = (stats_bytes() - MEMORY_AT) / (1024 * 1024),
                 "ambient: luz de preenchimento dos interiores sem RT pronta (porte do ReVIctory; LARP_AMBIENT=0 desliga)"
             );
             Some(pass)
@@ -489,7 +526,7 @@ fn make(device: &ID3D12Device) -> windows::core::Result<Pass> {
             D3D12_HEAP_FLAG_NONE,
             &D3D12_RESOURCE_DESC {
                 Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
-                Width: STATS_BYTES,
+                Width: stats_bytes(),
                 Height: 1,
                 DepthOrArraySize: 1,
                 MipLevels: 1,
@@ -642,10 +679,39 @@ fn counters(list: &HostList, pass: &Pass, frame: u32) {
             raios_acertaram = d(35),
             raios_comodo = d(36),
             raios_max = now[39],
+            memoria_acertos = d(37),
+            memoria_escritas = d(38),
             "ambient: contagem desde a anterior (pixels: um em 16; névoa: colunas e uma fatia em 8)"
         );
+        for (i, at) in [33, 35, 37, 38].into_iter().enumerate() {
+            SEEN[i].store(d(at), Relaxed);
+        }
     }
     *before = Some(now);
+}
+
+/// O que o overlay F9 mostra da Luzes Sherex: os raios perdidos, os que acharam algo, os que acharam na memória e os
+/// cubos gravados, nos últimos `COUNT_EVERY` quadros do jogo.
+static SEEN: [AtomicU32; 4] = [const { AtomicU32::new(0) }; 4];
+static MADE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// As linhas da Luzes Sherex no overlay F9 (vazio sem a luz ligada ou antes do primeiro passo nosso).
+pub fn overlay_rows() -> Vec<(&'static str, String)> {
+    if !on() || !MADE.load(Relaxed) {
+        return Vec::new();
+    }
+    let [missed, hits, mem_hits, writes] = SEEN.each_ref().map(|a| a.load(Relaxed) as f32);
+    let pct = |a: f32| if missed > 0.0 { a * 100.0 / missed } else { 0.0 };
+    let per_frame = |a: f32| a / COUNT_EVERY as f32;
+    let mb = (stats_bytes() - MEMORY_AT) / (1024 * 1024);
+    let mode = number("LARP_AMBIENT_MEMORY", 1.0).round() as u32;
+    vec![
+        ("Luzes mem", if mode == 0 { "desligada".to_owned() } else { format!("{mb} MB x{MEMORY_LEVELS}") }),
+        ("mem acerta", format!("{:.0}% dos raios", pct(mem_hits))),
+        ("mem grava", format!("{:.0}k cubos/q", per_frame(writes) / 1000.0)),
+        ("tracado", format!("{:.0}% acerta", pct(hits))),
+        ("raios", format!("{:.0}k/q", per_frame(missed) / 1000.0)),
+    ]
 }
 
 /// Uma barreira de tudo o que é escrito por compute antes do que vem depois.
@@ -710,15 +776,16 @@ pub(crate) fn after(list: &HostList, b: &Bound, shifts: u64) -> bool {
                 heap_size,
                 frame,
                 level().to_bits(),
-                u32::from(cb),
+                u32::from(cb) | debug << 1 | u32::from(traced()) << 2,
                 number("LARP_AMBIENT_AO", 0.8).to_bits(),
                 number("LARP_AMBIENT_RADIUS", 1.5).max(0.1).to_bits(),
-                0.02f32.to_bits(),
-                8.0f32.to_bits(),
-                debug,
+                number("LARP_AMBIENT_REF_MIN", 0.02).min(100.0).to_bits(),
+                number("LARP_AMBIENT_REF_MAX", 8.0).max(number("LARP_AMBIENT_REF_MIN", 0.02) + 0.01).to_bits(),
+                // O painel guarda a cor de 0 (fria) a 2,5 (bem quente), 1 neutra; o shader quer -1 a 1,5.
+                (number("LARP_AMBIENT_WARMTH", 1.5).min(3.0) - 1.0).to_bits(),
                 number("LARP_AMBIENT_MOST", 3.0).max(0.5).to_bits(),
                 room_level().to_bits(),
-                u32::from(traced()),
+                number("LARP_AMBIENT_HEMI", 0.35).min(1.0).to_bits(),
                 number("LARP_AMBIENT_ROUGH", 1.5).to_bits(),
                 number("LARP_AMBIENT_REF_SPEED", 0.03).clamp(0.001, 1.0).to_bits(),
             ],
@@ -780,15 +847,15 @@ pub(crate) fn after(list: &HostList, b: &Bound, shifts: u64) -> bool {
                     number("LARP_AMBIENT_TRACE_GAIN", 1.0).to_bits(),
                     outside,
                     room.to_bits(),
-                    number("LARP_AMBIENT_TRACE_DIST", 8.0).clamp(1.0, 60.0).to_bits(),
-                    number("LARP_AMBIENT_TRACE_STEPS", 16.0).clamp(4.0, 32.0) as u32,
+                    number("LARP_AMBIENT_TRACE_DIST", 8.0).clamp(1.0, 300.0).to_bits(),
+                    number("LARP_AMBIENT_TRACE_STEPS", 16.0).clamp(4.0, 128.0) as u32,
                     number("LARP_AMBIENT_TRACE_KNEE", 2.0).clamp(0.25, 8.0).to_bits(),
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
+                    memory_flags(),
+                    number("LARP_AMBIENT_MEMORY_CELL", 0.25).clamp(0.05, 4.0).to_bits(),
+                    number("LARP_AMBIENT_MEMORY_BLEND", 0.2).clamp(0.01, 1.0).to_bits(),
+                    number("LARP_AMBIENT_TRACE_THICK", 0.25).clamp(0.01, 10.0).to_bits(),
+                    number("LARP_AMBIENT_TRACE_THICK_FAR", 0.06).clamp(0.0, 1.0).to_bits(),
+                    memory_side() | MEMORY_LEVELS << 16,
                 ],
                 // Até 2.097.152 raios (128 por sonda) em grupos de 64: o passo sai dos que passam do que há.
                 [32768, 1, 1],
@@ -834,11 +901,25 @@ pub(crate) fn after(list: &HostList, b: &Bound, shifts: u64) -> bool {
     // são nossos e vivem o programa todo.
     unsafe {
         l.SetComputeRootSignature(root);
-        l.SetComputeRoot32BitConstants(0, 16, set.as_ptr().cast(), 0);
         l.SetComputeRootDescriptorTable(1, b.lists);
         l.SetComputeRootShaderResourceView(2, shifts);
         l.SetComputeRootUnorderedAccessView(3, pass.stats.GetGPUVirtualAddress());
         l.SetPipelineState(pso);
+    }
+    // A memória de luz: antes do traçado, os 320x180 pixels guardados vão para os cubos do mundo (bit 0).
+    if matches!(b.role, Role::ProbeMiss) && set[10] & 6 != 0 {
+        let mut fill = set;
+        fill[10] |= 1;
+        // SAFETY: como abaixo.
+        unsafe {
+            l.SetComputeRoot32BitConstants(0, 16, fill.as_ptr().cast(), 0);
+            l.Dispatch(320 * 180 / 64, 1, 1);
+        }
+        uav_barrier(list);
+    }
+    // SAFETY: a lista e o que está posto, acima.
+    unsafe {
+        l.SetComputeRoot32BitConstants(0, 16, set.as_ptr().cast(), 0);
         l.Dispatch(groups[0], groups[1], groups[2]);
     }
     uav_barrier(list);
@@ -851,6 +932,18 @@ pub(crate) fn after(list: &HostList, b: &Bound, shifts: u64) -> bool {
         tracing::info!(cb, role = ?b.role, "ambient: primeiro passo nosso gravado depois deste passo do jogo");
     }
     true
+}
+
+/// As chaves da memória de luz para o traçado (`flags` de `ambient/probetrace.hlsl`): o modo (0 sem, 1 depois da
+/// tela, 2 só ela), os passos do raio nela e os quadros que um cubo vale (segundos x 30).
+fn memory_flags() -> u32 {
+    let mode = (number("LARP_AMBIENT_MEMORY", 1.0).round() as u32).min(2);
+    let steps = number("LARP_AMBIENT_MEMORY_STEPS", 24.0).clamp(4.0, 128.0) as u32;
+    let frames = (number("LARP_AMBIENT_MEMORY_SECONDS", 4.0) * 30.0).clamp(1.0, 65535.0) as u32;
+    let jitter = u32::from(number("LARP_AMBIENT_TRACE_JITTER", 1.0) > 0.0);
+    let near = u32::from(number("LARP_AMBIENT_TRACE_NEAR", 1.0) > 0.0);
+    let seen = (number("LARP_AMBIENT_MEMORY_SEEN", 1.0).round() as u32).clamp(1, 8) - 1;
+    mode << 1 | jitter << 3 | near << 4 | seen << 5 | steps << 8 | frames << 16
 }
 
 /// Um bit por papel (para as linhas "primeiro passo" e "veio sem listas", uma vez cada).
