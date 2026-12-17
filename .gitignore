@@ -1,0 +1,9 @@
+# Python / launcher runtime
+__pycache__/
+*.pyc
+linux-launcher-sync.json
+jogo.txt
+
+# sherex-plan build artifacts and local binaries
+/tools/sherex-plan/target/
+/sherex-plan

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
 # ---------------------------------------------------------------------------
 # Sherex AMD 2.5.28 (base VODKA 0.7.6) - lancador Linux independente (Proton/umu-run)
 #
@@ -28,7 +29,20 @@
 set -uo pipefail
 
 SELF="$(readlink -f -- "${BASH_SOURCE[0]}")"
-HERE="$(dirname -- "$SELF")"
+SCRIPT_DIR="$(dirname -- "$SELF")"
+
+# Raiz do pacote: pasta que contem vodka.exe. Funciona tanto com os scripts
+# soltos ao lado do jogo (layout portatil) quanto em <pacote>/linux/ (layout do
+# repositorio/pacote oficial, onde a raiz e a pasta pai de linux/).
+if [[ -n "${SHEREX_ROOT:-}" ]]; then
+    HERE="$(readlink -f -- "${SHEREX_ROOT}")"
+elif [[ -f "$SCRIPT_DIR/vodka.exe" ]]; then
+    HERE="$SCRIPT_DIR"
+elif [[ "$(basename -- "$SCRIPT_DIR")" == "linux" ]]; then
+    HERE="$(readlink -f -- "$SCRIPT_DIR/..")"
+else
+    HERE="$SCRIPT_DIR"
+fi
 VODKA="$HERE/vodka.exe"
 COMPILER="$HERE/d3dcompiler_47.dll"
 COMPILER_SHA="3e56c1a0867aa04cbca948b3664fcac5d51275865cd044a45a3fd6ce636ee914"
@@ -44,8 +58,8 @@ LOGDIR="$BASE/logs"
 CFG="${SHEREX_CONFIG:-$BASE/launcher-config.json}"
 PREFS_FILE="${SHEREX_LINUX_PREFS:-$BASE/linux-prefs.json}"
 GAME_FILE="$HERE/jogo.txt"
-FULLSCREEN_HELPER="$HERE/sherex-fullscreen.py"
-UPDATER_HELPER="$HERE/sherex-updater-linux.py"
+FULLSCREEN_HELPER="$SCRIPT_DIR/sherex-fullscreen.py"
+UPDATER_HELPER="$SCRIPT_DIR/sherex-updater-linux.py"
 PLAN_FILE="$BASE/plan-play.json"
 
 die() { printf 'Sherex: %s\n' "$*" >&2; exit 1; }
@@ -66,9 +80,9 @@ find_plan_bin() {
         "${SHEREX_PLAN_BIN:-}" \
         "$HERE/sherex-plan" \
         "$BASE/bin/sherex-plan" \
-        "${SHEREX_PORT:-}/tools/sherex-plan/target/release/sherex-plan" \
         "$HERE/tools/sherex-plan/target/release/sherex-plan" \
-        "$(dirname -- "$HERE")/tools/sherex-plan/target/release/sherex-plan" \
+        "$SCRIPT_DIR/../tools/sherex-plan/target/release/sherex-plan" \
+        "${SHEREX_PORT:-}/tools/sherex-plan/target/release/sherex-plan" \
         "$(command -v sherex-plan 2>/dev/null || true)"; do
         if [[ -n "$cand" && -x "$cand" ]]; then
             printf '%s\n' "$cand"
@@ -76,6 +90,37 @@ find_plan_bin() {
         fi
     done
     return 1
+}
+
+find_plan_source() {
+    local cand
+    for cand in \
+        "${SHEREX_PORT:-}/tools/sherex-plan" \
+        "$HERE/tools/sherex-plan" \
+        "$SCRIPT_DIR/../tools/sherex-plan" \
+        "$SCRIPT_DIR/tools/sherex-plan"; do
+        if [[ -n "$cand" && -f "$cand/Cargo.toml" ]]; then
+            readlink -f -- "$cand"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Compila o sherex-plan incluido no repositorio quando ainda nao existe binario.
+build_plan_from_source() {
+    local src cargo built
+    src="$(find_plan_source)" || return 1
+    cargo="$(command -v cargo 2>/dev/null || true)"
+    [[ -n "$cargo" ]] || return 1
+    say "sherex-plan ainda nao compilado; compilando de $src (primeira vez pode demorar)..."
+    "$cargo" build --release --locked --manifest-path "$src/Cargo.toml" >&2 || return 1
+    built="$src/target/release/sherex-plan"
+    [[ -x "$built" ]] || return 1
+    mkdir -p "$BASE/bin" || return 1
+    install -m 0755 "$built" "$BASE/bin/sherex-plan" || return 1
+    say "sherex-plan instalado em $BASE/bin/sherex-plan"
+    return 0
 }
 
 find_python_bin() {
@@ -249,40 +294,23 @@ ensure_config() {
     local game_dir=${1:-}
     [[ -f "$CFG" ]] && return 0
     mkdir -p "$(dirname -- "$CFG")" "$DATA" "$CACHE" "$LOGDIR"
-    local tpl=""
-    if [[ -n "${SHEREX_PORT:-}" && -f "${SHEREX_PORT}/linux-agent/launcher-config.linux.template.json" ]]; then
-        tpl="${SHEREX_PORT}/linux-agent/launcher-config.linux.template.json"
-    fi
-    if [[ -n "$tpl" ]]; then
-        jq --arg game "$game_dir" \
-           --arg vodka "$VODKA" \
-           --arg data "$DATA" \
-           --arg cache "$CACHE" \
-           '.paths.gameDir = $game
-            | .paths.larpExe = $vodka
-            | .paths.dataDir = $data
-            | .paths.cacheDir = $cache
-            | .launch.antiLag = false
-            | .launch.exclusiveFullscreen = false
-            | .launch.keyboardMouse = true' \
-           "$tpl" > "$CFG"
-    else
-        "$PLAN_BIN" bootstrap --root "$HERE" --base "$BASE" \
-            | jq --arg game "$game_dir" \
-                 --arg vodka "$VODKA" \
-                 --arg data "$DATA" \
-                 --arg cache "$CACHE" \
-                 '.config
-                  | .paths.gameDir = $game
-                  | .paths.larpExe = $vodka
-                  | .paths.dataDir = $data
-                  | .paths.cacheDir = $cache
-                  | .launch.antiLag = false
-                  | .launch.exclusiveFullscreen = false
-                  | .launch.keyboardMouse = true
-                  | .launch.autoUpdate = true' \
-            > "$CFG.tmp" && mv -f "$CFG.tmp" "$CFG"
-    fi
+    "$PLAN_BIN" bootstrap --root "$HERE" --base "$BASE" \
+        | jq --arg game "$game_dir" \
+             --arg vodka "$VODKA" \
+             --arg data "$DATA" \
+             --arg cache "$CACHE" \
+             --arg bindings "${game_dir:+$game_dir/bindings.ini}" \
+             '.config
+              | .paths.gameDir = $game
+              | .paths.larpExe = $vodka
+              | .paths.dataDir = $data
+              | .paths.cacheDir = $cache
+              | (if $bindings != "" then .paths.bindings = $bindings else . end)
+              | .launch.antiLag = false
+              | .launch.exclusiveFullscreen = false
+              | .launch.keyboardMouse = true
+              | .launch.autoUpdate = true' \
+        > "$CFG.tmp" && mv -f "$CFG.tmp" "$CFG"
     say "configuracao inicial criada em $CFG"
 }
 
@@ -629,8 +657,12 @@ main() {
     done
 
     require_tools jq
-    PLAN_BIN="$(find_plan_bin)" || die "sherex-plan nao encontrado. Recompile tools/sherex-plan ou defina SHEREX_PLAN_BIN."
-    [[ -f $VODKA ]] || die "vodka.exe nao esta em $HERE."
+    PLAN_BIN="$(find_plan_bin || true)"
+    if [[ -z "$PLAN_BIN" ]]; then
+        build_plan_from_source || die "sherex-plan nao encontrado. Compile com 'cargo build --release --locked --manifest-path tools/sherex-plan/Cargo.toml' (requer cargo) ou defina SHEREX_PLAN_BIN."
+        PLAN_BIN="$(find_plan_bin)" || die "sherex-plan nao encontrado apos compilar."
+    fi
+    [[ -f $VODKA ]] || die "vodka.exe nao esta em $HERE (defina SHEREX_ROOT ou use o layout com vodka.exe na raiz do pacote)."
 
     if [[ -z "$LANG_CODE" ]]; then
         LANG_CODE="${SHEREX_LANG:-$(read_pref lang pt)}"

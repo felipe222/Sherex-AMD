@@ -3,6 +3,7 @@ name = "sherex-plan"
 version = "2.5.28"
 edition = "2024"
 description = "Headless launch planner, config/settings manager, runtime verifier, and updater for Sherex AMD"
+license = "GPL-3.0-only"
 
 [workspace]
 

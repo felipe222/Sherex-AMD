@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 """
 Sherex AMD — Atualizador nativo Linux (Python 3 stdlib).
 
@@ -108,6 +109,12 @@ def is_protected_path(rel_path: str) -> bool:
     if not low:
         return True
     if low in PROTECTED_LINUX_FILES:
+        return True
+    if low.startswith("linux/"):
+        sub = low[len("linux/"):]
+        if sub in PROTECTED_LINUX_FILES or sub.startswith("__pycache__/"):
+            return True
+    if low == "tools/sherex-plan" or low.startswith("tools/sherex-plan/"):
         return True
     if low == "__pycache__" or low.startswith("__pycache__/"):
         return True
@@ -1288,9 +1295,10 @@ def recompile_sherex_plan(
     if not built_bin.is_file():
         raise RuntimeError(f"Binario compilado nao encontrado em {built_bin}")
 
-    targets = [root / "sherex-plan"]
-    if (base / "bin").is_dir():
-        targets.append(base / "bin" / "sherex-plan")
+    targets: list[Path] = [base / "bin" / "sherex-plan"]
+    # Em arvore de fontes (repo) nao grava o binario na raiz; no pacote portatil grava ao lado do vodka.exe.
+    if not (root / ".git").exists() and not (root / "tools" / "sherex-plan").is_dir():
+        targets.insert(0, root / "sherex-plan")
 
     for dst in targets:
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -1496,6 +1504,15 @@ def cmd_update_launcher(args: argparse.Namespace) -> int:
     return 0
 
 
+def default_root_dir() -> str:
+    script_dir = Path(__file__).resolve().parent
+    if (script_dir / "vodka.exe").is_file():
+        return str(script_dir)
+    if script_dir.name == "linux":
+        return str(script_dir.parent.resolve())
+    return str(script_dir)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Sherex AMD Linux updater helper")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1503,7 +1520,7 @@ def build_parser() -> argparse.ArgumentParser:
     def add_common(p: argparse.ArgumentParser) -> None:
         p.add_argument("--plan-bin", default=None)
         p.add_argument("--config", default=None)
-        p.add_argument("--root", default=".")
+        p.add_argument("--root", default=default_root_dir())
         p.add_argument("--base", default=str(Path.home() / ".local/share/sherex-amd"))
         p.add_argument("--lang", default="pt")
         p.add_argument("--timeout", type=int, default=15)

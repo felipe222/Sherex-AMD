@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
 # Wrapper para execucoes via Heroic Games Launcher: inicia sherex-fullscreen.py
 # (EWMH _NET_WM_STATE_FULLSCREEN) junto com o umu-run/Proton e encerra o auxiliar
 # assim que o jogo fecha.

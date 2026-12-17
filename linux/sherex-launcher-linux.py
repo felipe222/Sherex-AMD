@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 """
 Sherex AMD 2.5.28 — Launcher grafico leve para Linux (PyQt6).
 
@@ -20,6 +21,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -363,9 +365,52 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def resolve_root_dir(script_dir: Path) -> Path:
+    """Raiz do pacote (onde fica vodka.exe), aceitando layout flat ou <pacote>/linux/."""
+    env_root = os.environ.get("SHEREX_ROOT", "").strip()
+    if env_root:
+        return Path(env_root).expanduser().resolve()
+    if (script_dir / "vodka.exe").is_file():
+        return script_dir.resolve()
+    if script_dir.name == "linux":
+        return script_dir.parent.resolve()
+    return script_dir.resolve()
+
+
+def _build_plan_from_source(candidates: list[Path], base: Path) -> Path | None:
+    cargo = shutil.which("cargo")
+    if not cargo:
+        return None
+    for src in candidates:
+        manifest = src / "Cargo.toml"
+        if not manifest.is_file():
+            continue
+        print(f"Sherex: compilando sherex-plan de {src} (primeira vez pode demorar)...", file=sys.stderr)
+        proc = subprocess.run(
+            [cargo, "build", "--release", "--locked", "--manifest-path", str(manifest)],
+            text=True,
+            capture_output=True,
+        )
+        if proc.returncode != 0:
+            print(proc.stderr.strip(), file=sys.stderr)
+            continue
+        built = src / "target" / "release" / "sherex-plan"
+        if not built.is_file():
+            continue
+        dst_dir = base / "bin"
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        dst = dst_dir / "sherex-plan"
+        tmp = dst.with_name(".sherex-plan.tmp")
+        shutil.copy2(built, tmp)
+        tmp.chmod(0o755)
+        os.replace(tmp, dst)
+        return dst
+    return None
+
+
 def discover_paths() -> dict[str, Path]:
     script_dir = Path(__file__).resolve().parent
-    root = Path(os.environ.get("SHEREX_ROOT", str(script_dir))).resolve()
+    root = resolve_root_dir(script_dir)
     base = Path(os.environ.get("SHEREX_BASE", str(Path.home() / ".local/share/sherex-amd"))).resolve()
     cfg = Path(os.environ.get("SHEREX_CONFIG", str(base / "launcher-config.json"))).resolve()
     prefs = Path(os.environ.get("SHEREX_LINUX_PREFS", str(base / "linux-prefs.json"))).resolve()
@@ -373,12 +418,13 @@ def discover_paths() -> dict[str, Path]:
     plan_candidates = [
         os.environ.get("SHEREX_PLAN_BIN", ""),
         str(root / "sherex-plan"),
+        str(script_dir / "sherex-plan"),
         str(base / "bin/sherex-plan"),
+        str(root / "tools/sherex-plan/target/release/sherex-plan"),
+        str(script_dir.parent / "tools/sherex-plan/target/release/sherex-plan"),
         str(Path(os.environ["SHEREX_PORT"]) / "tools/sherex-plan/target/release/sherex-plan")
         if os.environ.get("SHEREX_PORT", "").strip()
         else "",
-        str(root / "tools/sherex-plan/target/release/sherex-plan"),
-        str(root.parent / "tools/sherex-plan/target/release/sherex-plan"),
         shutil.which("sherex-plan") or "",
     ]
     plan_bin = Path("sherex-plan")
@@ -386,15 +432,33 @@ def discover_paths() -> dict[str, Path]:
         if cand and Path(cand).is_file() and os.access(cand, os.X_OK):
             plan_bin = Path(cand).resolve()
             break
+    else:
+        built = _build_plan_from_source(
+            [root / "tools/sherex-plan", script_dir.parent / "tools/sherex-plan", script_dir / "tools/sherex-plan"],
+            base,
+        )
+        if built is not None:
+            plan_bin = built
 
     wrapper = root / "sherex-linux.sh"
+    if not wrapper.is_file():
+        cand_wrapper = script_dir / "sherex-linux.sh"
+        if cand_wrapper.is_file():
+            wrapper = cand_wrapper
+
+    updater = script_dir / "sherex-updater-linux.py"
+    if not updater.is_file():
+        updater = root / "sherex-updater-linux.py"
+
     return {
         "root": root,
+        "script_dir": script_dir,
         "base": base,
         "cfg": cfg,
         "prefs": prefs,
         "plan_bin": plan_bin,
         "wrapper": wrapper,
+        "updater": updater,
     }
 
 
@@ -868,7 +932,7 @@ class SherexLauncherWindow(QMainWindow):
         return [str(self.paths["plan_bin"]), *args]
 
     def _updater_cmd(self, *args: str) -> list[str]:
-        updater = self.paths["root"] / "sherex-updater-linux.py"
+        updater = Path(self.paths.get("updater", self.paths["root"] / "sherex-updater-linux.py"))
         if updater.is_file():
             return [sys.executable, str(updater), *args, "--plan-bin", str(self.paths["plan_bin"])]
         return self._plan_cmd(*args)
@@ -921,24 +985,18 @@ class SherexLauncherWindow(QMainWindow):
                 p = Path(lines[0])
                 game_dir = str(p.parent if p.is_file() else p)
 
-        data: dict[str, Any] | None = None
-        port_env = os.environ.get("SHEREX_PORT", "").strip()
-        if port_env:
-            tpl = Path(port_env) / "linux-agent/launcher-config.linux.template.json"
-            if tpl.is_file():
-                data = json.loads(tpl.read_text(encoding="utf-8"))
-        if data is None:
-            boot = self._run_plan_sync([
-                "bootstrap",
-                "--root",
-                str(self.paths["root"]),
-                "--base",
-                str(self.paths["base"]),
-            ])
-            data = boot.get("config", {})
+        boot = self._run_plan_sync([
+            "bootstrap",
+            "--root",
+            str(self.paths["root"]),
+            "--base",
+            str(self.paths["base"]),
+        ])
+        data = boot.get("config", {})
 
         paths_obj = data.setdefault("paths", {})
         paths_obj["gameDir"] = game_dir
+        paths_obj["bindings"] = str(Path(game_dir) / "bindings.ini")
         paths_obj["larpExe"] = str(self.paths["root"] / "vodka.exe")
         paths_obj["dataDir"] = str(self.paths["base"] / "data")
         paths_obj["cacheDir"] = str(self.paths["base"] / "cache")
@@ -1811,6 +1869,13 @@ class SherexLauncherWindow(QMainWindow):
 
     def _load_bootstrap(self) -> None:
         try:
+            plan_bin = Path(self.paths["plan_bin"])
+            if not plan_bin.is_file() or not os.access(plan_bin, os.X_OK):
+                raise RuntimeError(
+                    "sherex-plan não encontrado. Compile com "
+                    "'cargo build --release --locked --manifest-path tools/sherex-plan/Cargo.toml' "
+                    "(requer cargo) ou defina SHEREX_PLAN_BIN apontando para o binário."
+                )
             self._ensure_initial_config()
             args = [
                 "bootstrap",
@@ -1829,38 +1894,37 @@ class SherexLauncherWindow(QMainWindow):
             return
 
         seeded_xess = False
-        if not self.smoke_test and self._runtime_status("xess") != "Missing":
-            cur_settings = self.bootstrap.get("settings", {})
-            if (
-                cur_settings.get("frame_generator", "default") == "default"
-                and cur_settings.get("frame_generation", "default") == "default"
-            ):
-                try:
-                    res = self._run_plan_sync([
-                        "settings",
-                        "--config",
-                        str(self.paths["cfg"]),
-                        "--data-dir",
-                        str(self._data_dir()),
-                        "--set",
-                        "upscaler=fsr",
-                        "--set",
-                        "upscaler_mode=quality",
-                        "--set",
-                        "frame_generation=2x",
-                        "--set",
-                        "frame_generator=xess",
-                    ])
-                    self.bootstrap["settings"] = res.get("values", cur_settings)
-                    seeded_xess = True
-                    self._log_console(
-                        "Sherex UI: configuração inicial oficial aplicada (FSR Qualidade + XeSS FG 2× / LARP_XESS_FG=2)."
-                    )
-                except Exception as exc:
-                    self._log_console(f"Aviso ao aplicar padrão XeSS 2× inicial: {exc}")
+        cur_settings = self.bootstrap.get("settings", {})
+        if (
+            cur_settings.get("frame_generator", "default") == "default"
+            and cur_settings.get("frame_generation", "default") == "default"
+        ):
+            try:
+                res = self._run_plan_sync([
+                    "settings",
+                    "--config",
+                    str(self.paths["cfg"]),
+                    "--data-dir",
+                    str(self._data_dir()),
+                    "--set",
+                    "upscaler=fsr",
+                    "--set",
+                    "upscaler_mode=quality",
+                    "--set",
+                    "frame_generation=2x",
+                    "--set",
+                    "frame_generator=xess",
+                ])
+                self.bootstrap["settings"] = res.get("values", cur_settings)
+                seeded_xess = True
+                self._log_console(
+                    "Sherex UI: configuração inicial oficial aplicada (FSR Qualidade + XeSS FG 2× / LARP_XESS_FG=2)."
+                )
+            except Exception as exc:
+                self._log_console(f"Aviso ao aplicar padrão XeSS 2× inicial: {exc}")
 
         seeded_classic_pc = False
-        if not self.smoke_test and not self.bootstrap.get("bindings", {}).get("exists", False):
+        if not self.bootstrap.get("bindings", {}).get("exists", False):
             try:
                 res = self._run_plan_sync(
                     ["bindings", "--config", str(self.paths["cfg"]), "--input", "-"],
@@ -4295,9 +4359,20 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName("Sherex AMD")
-    win = SherexLauncherWindow(smoke_test=args.smoke_test)
     if args.smoke_test:
-        return run_smoke_test(win)
+        with tempfile.TemporaryDirectory(prefix="sherex-smoke-") as tmp:
+            tmp_dir = Path(tmp)
+            (tmp_dir / "root").mkdir()
+            (tmp_dir / "game").mkdir()
+            # Smoke test hermético: nunca lê nem grava na base/raiz reais do usuário.
+            os.environ["SHEREX_ROOT"] = str(tmp_dir / "root")
+            os.environ["SHEREX_BASE"] = str(tmp_dir / "base")
+            os.environ["SHEREX_CONFIG"] = str(tmp_dir / "base" / "launcher-config.json")
+            os.environ["SHEREX_LINUX_PREFS"] = str(tmp_dir / "base" / "linux-prefs.json")
+            os.environ["LARP_GAME_DIR"] = str(tmp_dir / "game")
+            win = SherexLauncherWindow(smoke_test=True)
+            return run_smoke_test(win)
+    win = SherexLauncherWindow(smoke_test=False)
     win.show()
     return app.exec()
 

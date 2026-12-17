@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
 # ---------------------------------------------------------------------------
 # sherex-fullscreen.py - coloca a janela do Sherex em tela cheia de verdade.
 #

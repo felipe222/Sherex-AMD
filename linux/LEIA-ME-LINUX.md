@@ -12,34 +12,56 @@ Launcher gráfico e wrapper independente para executar o **Sherex AMD** no Linux
 - `sherex-heroic-fullscreen.sh` — wrapper opcional para manter a tela cheia EWMH ao iniciar pelo Heroic Games Launcher.
 - `LEIA-ME-LINUX.md` — este guia.
 
+## Layout de instalação
+
+Os scripts funcionam em dois layouts, sem precisar copiar nada:
+
+- **No pacote do jogo** (recomendado): os arquivos `sherex-*.sh`, `sherex-*.py`, `LEIA-ME-LINUX.md` e `tools/sherex-plan/` ficam na raiz do pacote, ao lado de `vodka.exe`, `d3dcompiler_47.dll` e das pastas `fsr/`, `dlss/`, `shader-replace*/`.
+- **No repositório** (`<raiz>/linux/`): a raiz do pacote é detectada automaticamente como a pasta pai de `linux/`. Nesse caso, coloque `vodka.exe` e os demais arquivos do pacote na raiz (ou aponte `SHEREX_ROOT` para a pasta do pacote).
+
+Variáveis úteis: `SHEREX_ROOT` (força a raiz do pacote), `SHEREX_BASE` (padrão `~/.local/share/sherex-amd`), `SHEREX_CONFIG`, `SHEREX_LINUX_PREFS` e `SHEREX_PLAN_BIN`.
+
 ## Requisitos
 
 - **Proton**: GE-Proton 11-16+ ou Proton Experimental (`umu-run` instalado ou via Steam/Heroic).
-- **Ferramentas de sistema**: `jq`, `git`, `curl`, `python3` (3.10+); opcionalmente `PyQt6` no sistema caso queira usar `SHEREX_USE_SYSTEM_PYTHON=1`.
-- **Compilador de shaders**: `d3dcompiler_47.dll` na raiz do pacote (baixado automaticamente pelo `--setup` se ausente).
-- **Planejador (`sherex-plan`)**: binário nativo Linux colocado na raiz do pacote, em `~/.local/share/sherex-amd/bin/sherex-plan`, no `PATH`, ou compilado diretamente a partir de `tools/sherex-plan/` (que reaproveita os módulos Rust de `sherex/launcher/src-tauri/src/`):
-  ```bash
-  cargo build --release --manifest-path tools/sherex-plan/Cargo.toml
-  ```
+- **Ferramentas de sistema**: `bash`, `coreutils` (`sha256sum`, `install`), `jq`, `git`, `curl`, `python3` (3.10+), `cabextract` (usado por `--setup` para extrair o `d3dcompiler_47.dll` do Windows SDK) e `umu-launcher`.
+- **PyQt6**: instalado automaticamente no `venv` do usuário via `uv`, ou use `PyQt6` do sistema com `SHEREX_USE_SYSTEM_PYTHON=1`.
+- **Rust/cargo** (apenas se não houver `sherex-plan` pronto): usado para compilar `tools/sherex-plan/` automaticamente na primeira execução.
+
+## Planejador (`sherex-plan`)
+
+O `sherex-plan` é procurado nesta ordem: `SHEREX_PLAN_BIN`, raiz do pacote, pasta `linux/`, `~/.local/share/sherex-amd/bin/sherex-plan`, `tools/sherex-plan/target/release/sherex-plan` e `PATH`.
+
+Se nenhum binário existir e o `cargo` estiver instalado, o inicializador e o wrapper compilam `tools/sherex-plan/` automaticamente (`cargo build --release --locked`) e instalam o binário em `~/.local/share/sherex-amd/bin/sherex-plan`. Para compilar manualmente:
+
+```bash
+cargo build --release --locked --manifest-path tools/sherex-plan/Cargo.toml
+```
 
 ## Como usar
 
 ### 1. Pelo launcher gráfico (recomendado)
+No pacote:
 ```bash
 ./sherex-launcher-linux.sh
+```
+No repositório:
+```bash
+./linux/sherex-launcher-linux.sh
 ```
 Na primeira execução, selecione a pasta do jogo (onde está `game_scarlett_master.exe`), escolha o GE-Proton na aba **Ambiente e Manutenção** e clique em **Preparar Shaders** ou **Jogar**.
 
 ### 2. Pela linha de comando
+No pacote, use `./sherex-linux.sh`; no repositório, use `./linux/sherex-linux.sh`:
 ```bash
-./sherex-linux.sh --set-game "/caminho/para/o/jogo"
-./sherex-linux.sh --setup          # prepara prefixo Proton + d3dcompiler_47.dll
-./sherex-linux.sh --check          # diagnostica arquivos, Proton, GPU e plano
-./sherex-linux.sh --prepare        # prepara shaders (kind=shaders)
-./sherex-linux.sh                  # inicia o jogo
-./sherex-linux.sh --dry-run        # exibe o plano JSON e variáveis aplicadas
-./sherex-linux.sh --check-update   # verifica atualizações no GitHub
-./sherex-linux.sh --update         # baixa e instala atualização + limpa cache
+./linux/sherex-linux.sh --set-game "/caminho/para/o/jogo"
+./linux/sherex-linux.sh --setup          # prepara prefixo Proton + d3dcompiler_47.dll
+./linux/sherex-linux.sh --check          # diagnostica arquivos, Proton, GPU e plano
+./linux/sherex-linux.sh --prepare        # prepara shaders (kind=shaders)
+./linux/sherex-linux.sh                  # inicia o jogo
+./linux/sherex-linux.sh --dry-run        # exibe o plano JSON e variáveis aplicadas
+./linux/sherex-linux.sh --check-update   # verifica atualizações no GitHub
+./linux/sherex-linux.sh --update         # baixa e instala atualização + limpa cache
 ```
 
 ## Recursos da versão 2.5.28 no Linux
@@ -64,6 +86,16 @@ Por padrão, o botão **Criar jogo no Heroic Games Launcher** usa o título `"Sh
 - Cache de shaders: `~/.local/share/sherex-amd/cache/`
 - Logs de execução: `~/.local/share/sherex-amd/logs/sherex-*.log`
 
+## Teste rápido (smoke test)
+
+O `--smoke-test` usa um diretório temporário isolado (não lê nem altera a base real do usuário):
+
+```bash
+cargo build --release --locked --manifest-path tools/sherex-plan/Cargo.toml
+QT_QPA_PLATFORM=offscreen SHEREX_PLAN_BIN="$PWD/tools/sherex-plan/target/release/sherex-plan" \
+  python3 linux/sherex-launcher-linux.py --smoke-test
+```
+
 ## Licença
 
-A GUI utiliza **PyQt6** (GPLv3), utilizando também `PyQt6` instalado dinamicamente no ambiente isolado do usuário em tempo de execução.
+Este port Linux é distribuído sob **GPL-3.0** (veja `linux/LICENSE` e `sherex/LICENSE`). A GUI utiliza **PyQt6** (GPLv3), instalado dinamicamente no ambiente isolado do usuário em tempo de execução.
