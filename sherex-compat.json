@@ -1,31 +1,48 @@
 {
-  "schema": 1,
-  "comment": "Lido pelo launcher do Sherex AMD (launcher/src-tauri/src/compat.rs). A primeira regra que o PC cumpre escolhe a versao (tag do release; vazio = a mais nova). Campos de 'when' (todos opcionais): vendor (amd/nvidia/intel), gpu (lista de trechos do nome da placa), minVramGb, maxVramGb, minRamGb, maxRamGb, minCores, maxCores. logWebhook: webhook do Discord que recebe os logs das sessoes (vazio = nao envia).",
-  "logWebhook": "https://discord.com/api/webhooks/1581805838689898632/vdG8DlOlNnTd8pXtB6xZF_AGCj3Fv3V7T-sRWtIni4uniyB9kZnYq6Fy9ob5gsyzRYRy",
-  "rules": [
-    {
-      "when": { "vendor": "amd", "maxVramGb": 8 },
-      "version": "",
-      "whyPt": "A versão mais nova: ajustada e testada numa RX 6600 de 8 GB (orçamento de streaming de 2800 MB, 6 leitores de disco, válvula da VRAM).",
-      "whyEn": "The newest version: tuned and tested on an 8 GB RX 6600 (2800 MB streaming budget, 6 disk readers, VRAM valve)."
-    },
-    {
-      "when": { "vendor": "amd" },
-      "version": "",
-      "whyPt": "A versão mais nova: tem as correções mais recentes para placas AMD.",
-      "whyEn": "The newest version: it has the latest fixes for AMD cards."
-    },
-    {
-      "when": { "vendor": "nvidia" },
-      "version": "",
-      "whyPt": "O Sherex é feito para placas AMD; em NVIDIA ele usa o núcleo NVIDIA do pacote (o motor com o tradutor da VODKA).",
-      "whyEn": "Sherex is made for AMD cards; on NVIDIA it runs the package's NVIDIA core (the engine with VODKA's translator)."
-    },
-    {
-      "when": {},
-      "version": "",
-      "whyPt": "A versão mais nova do Sherex AMD.",
-      "whyEn": "The newest Sherex AMD version."
-    }
-  ]
+    "schema":  1,
+    "comment":  "Lido pelo launcher do Sherex AMD (launcher/src-tauri/src/compat.rs). A primeira regra que o PC cumpre escolhe a versao (tag do release; vazio = a mais nova). Campos de \u0027when\u0027 (todos opcionais): vendor (amd/nvidia/intel), gpu (lista de trechos do nome da placa), minVramGb, maxVramGb, minRamGb, maxRamGb, minCores, maxCores, maxLauncherVersion. logWebhook: webhook do Discord que recebe os logs das sessoes (vazio = nao envia).",
+    "logWebhook":  "https://discord.com/api/webhooks/1581805838689898632/vdG8DlOlNnTd8pXtB6xZF_AGCj3Fv3V7T-sRWtIni4uniyB9kZnYq6Fy9ob5gsyzRYRy",
+    "rules":  [
+                  {
+                      "when":  {
+                                   "maxLauncherVersion":  "2.4.28"
+                               },
+                      "version":  "2.5.28-launcher",
+                      "whyPt":  "Atualização rápida do launcher (6,75 MB) para liberar pacotes de até 1 GB e baixar a v2.5.28 completa automaticamente.",
+                      "whyEn":  "Quick launcher update (6.75 MB) to unlock 1 GB packages and download the full v2.5.28 automatically."
+                  },
+                  {
+                      "when":  {
+                                   "vendor":  "amd",
+                                   "maxVramGb":  8
+                               },
+                      "version":  "",
+                      "whyPt":  "A versão mais nova: ajustada e testada numa RX 6600 de 8 GB (orçamento de streaming de 2800 MB, 6 leitores de disco, válvula da VRAM).",
+                      "whyEn":  "The newest version: tuned and tested on an 8 GB RX 6600 (2800 MB streaming budget, 6 disk readers, VRAM valve)."
+                  },
+                  {
+                      "when":  {
+                                   "vendor":  "amd"
+                               },
+                      "version":  "",
+                      "whyPt":  "A versão mais nova: tem as correções mais recentes para placas AMD.",
+                      "whyEn":  "The newest version: it has the latest fixes for AMD cards."
+                  },
+                  {
+                      "when":  {
+                                   "vendor":  "nvidia"
+                               },
+                      "version":  "",
+                      "whyPt":  "O Sherex é feito para placas AMD; em NVIDIA ele usa o núcleo NVIDIA do pacote (o motor com o tradutor da VODKA).",
+                      "whyEn":  "Sherex is made for AMD cards; on NVIDIA it runs the package\u0027s NVIDIA core (the engine with VODKA\u0027s translator)."
+                  },
+                  {
+                      "when":  {
+
+                               },
+                      "version":  "",
+                      "whyPt":  "A versão mais nova do Sherex AMD.",
+                      "whyEn":  "The newest Sherex AMD version."
+                  }
+              ]
 }
