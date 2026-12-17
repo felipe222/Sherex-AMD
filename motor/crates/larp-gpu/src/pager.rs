@@ -492,6 +492,12 @@ fn lower_categories() {
     // SAFETY: init is paused in the pager's open, before any hand-out;
     // the resolved counters and ten categories are live title memory.
     let Some(categories) = (unsafe { scale_categories(t, asked) }) else { return };
+    // Sherex (nossa 2.0-2.4.28): os orçamentos de agora, para `shrink_categories` encolher na partida.
+    for (native, c) in NATIVE_CATEGORIES.iter().zip(&categories) {
+        native.store(c[1], Relaxed);
+    }
+    CATEGORY_OWN.store(asked, Relaxed);
+    CATEGORY_TARGET.store(asked, Relaxed);
     let mb = |i: usize| categories.iter().map(|c| format!("{:.1}", c[i] as f64 / 1048576.0)).collect::<Vec<_>>().join(", ");
     tracing::info!(
         "streamed memory: the native total pool stays {} MB; category target {} MB ({}), category budgets from {} MB to {} MB",
@@ -501,6 +507,33 @@ fn lower_categories() {
         mb(0),
         mb(1)
     );
+}
+
+/// Sherex: os orçamentos das categorias como a abertura os deixou e o total deles (a base de
+/// [`shrink_categories`]); 0: a abertura não baixou nenhum.
+static NATIVE_CATEGORIES: [AtomicU64; CATEGORIES] = [const { AtomicU64::new(0) }; CATEGORIES];
+static CATEGORY_OWN: AtomicU64 = AtomicU64::new(0);
+static CATEGORY_TARGET: AtomicU64 = AtomicU64::new(0);
+
+/// Sherex (nossa 2.0-2.4.28, "abrir espaço nas cenas", teste 42 de 13/12): os orçamentos das categorias a `milli`
+/// milésimos dos da abertura (1000: como ela deixou), escritos sob a trava do pager do jogo, que os lê ao encaixar cada
+/// categoria: passando de um, ele baixa o teto de nível dos donos mais baixos da categoria, textura e geometria, o que o
+/// afinamento das texturas de longe (`crate::cardmem`) não alcança. `false` sem orçamentos guardados.
+pub(crate) fn shrink_categories(milli: u64) -> bool {
+    let (own, target) = (CATEGORY_OWN.load(Relaxed), CATEGORY_TARGET.load(Relaxed));
+    if own == 0 || target == 0 || TITLE.get().is_none() {
+        return false;
+    }
+    let asked = u128::from(target) * u128::from(milli.min(1000)) / 1000;
+    let l = Locked::take();
+    for (i, native) in NATIVE_CATEGORIES.iter().enumerate() {
+        let v = ((u128::from(native.load(Relaxed)) * asked / u128::from(own)) as u64) & !0xFFFF;
+        // SAFETY: os dez orçamentos do jogo, oito bytes cada na imagem dele, escritos sob a trava do pager como o
+        // encaixe dele os lê.
+        unsafe { ((l.0.categories + i * 8) as *mut u64).write_volatile(v) };
+    }
+    drop(l);
+    true
 }
 
 /// Lowers category targets without restricting the admission of required loads.

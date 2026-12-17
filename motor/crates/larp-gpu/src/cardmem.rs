@@ -334,6 +334,125 @@ static NEAR_DETAIL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBoo
 /// A folga que liga a prioridade das texturas próximas (a de desligar é 384 MB).
 const NEAR_ROOM: u64 = 512 << 20;
 
+/// Sherex (nossa 2.0-2.4.28): o orçamento de streaming do jogo encolhido com as texturas de longe já no mais fino e a
+/// placa ainda passando do orçamento do sistema, e nas cenas: milésimos do da abertura, quadros seguidos apertado e
+/// calmo, e o último quadro de cena (o "segurar entre cortes" do Radeon City 0.6.1).
+struct Shrink {
+    milli: u64,
+    hot: u32,
+    calm: u32,
+    last_scene_ms: Option<u64>,
+}
+static SHRINK: Mutex<Shrink> = Mutex::new(Shrink { milli: 1000, hot: 0, calm: 0, last_scene_ms: None });
+/// Quadros no aperto máximo e passando do orçamento antes de um passo para baixo (~1,5 s a 20 fps), quadros sob o
+/// alvo antes de um para cima (~60 s), o passo e o mínimo fora das cenas.
+const SHRINK_FRAMES: u32 = 30;
+const GROW_FRAMES: u32 = 1800;
+const SHRINK_STEP: u64 = 100;
+const SHRINK_LEAST: u64 = 700;
+/// O mínimo numa cena com a placa perto do limite, de uma vez (teste 41 de 13/12: segurar o pool nas cenas fazia o
+/// jogo cortá-las; o espaço vem de afinar as texturas de longe da cidade).
+const SCENE_LEAST: u64 = 350;
+/// Numa cena a placa conta como perto do limite a isto dele (as cargas de uma cena vêm de uma vez: ~600 MB passando
+/// do orçamento no benchmark de 13/12).
+const SCENE_ROOM: u64 = 1024 << 20;
+/// Radeon City 0.6.1: um destravamento curto da câmera entre os cortes de uma cena não conta como fim dela.
+const SCENE_REOPEN_GRACE_MS: u64 = 1500;
+
+/// `LARP_STREAM_SHRINK=0` desliga ([`shrink_step`]); ligado sem valor.
+fn shrink_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = !std::env::var("LARP_STREAM_SHRINK").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false"));
+        tracing::info!(on, "streaming budget: shrunk in scenes and at the system's budget (Sherex; LARP_STREAM_SHRINK=0 turns it off)");
+        on
+    })
+}
+
+/// Se o "Segurar a VRAM" do launcher está ligado (`LARP_POOL_LIMIT` com um modo; sem valor ou `0`/`off`: não).
+fn scene_hold_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_POOL_LIMIT").is_ok_and(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "" | "0" | "off" | "false")))
+}
+
+/// Radeon City 0.6.1 (Motatech2009, GPL-3.0): a cena continua durante um destravamento curto da câmera entre cortes,
+/// com a placa perto do limite e o orçamento já no da cena.
+fn hold_scene_budget(locked: bool, near: bool, milli: u64, now_ms: u64, last_scene_ms: &mut Option<u64>) -> bool {
+    if locked {
+        *last_scene_ms = Some(now_ms);
+        return true;
+    }
+    near && milli == SCENE_LEAST && last_scene_ms.is_some_and(|last| now_ms.saturating_sub(last) < SCENE_REOPEN_GRACE_MS)
+}
+
+/// O próximo orçamento (milésimos) depois de um quadro na pressão `level`: na cena, de uma vez ao da cena com a placa
+/// perto do limite, e nada de volta até ela acabar; fora, para baixo um passo depois de [`SHRINK_FRAMES`] quadros no
+/// aperto máximo passando do orçamento do sistema, para cima um passo depois de [`GROW_FRAMES`] quadros sob o alvo e
+/// longe do orçamento. O novo valor quando muda.
+#[allow(clippy::too_many_arguments)]
+fn shrink_next(state: &mut Shrink, level: u32, card_over: bool, card_past: bool, card_near: bool, scene: bool, least: u64) -> Option<u64> {
+    if scene {
+        state.hot = 0;
+        state.calm = 0;
+        if (card_past || card_near) && state.milli > SCENE_LEAST {
+            state.milli = SCENE_LEAST;
+            return Some(state.milli);
+        }
+        return None;
+    }
+    if state.milli < least {
+        state.milli = least;
+        return Some(state.milli);
+    }
+    if level >= MOST_PRESSURE && card_past {
+        state.calm = 0;
+        state.hot += 1;
+        if state.hot >= SHRINK_FRAMES && state.milli > least {
+            state.hot = 0;
+            state.milli = state.milli.saturating_sub(SHRINK_STEP).max(least);
+            return Some(state.milli);
+        }
+        return None;
+    }
+    state.hot = 0;
+    if card_over || card_near {
+        state.calm = 0;
+        return None;
+    }
+    state.calm += 1;
+    if state.calm >= GROW_FRAMES && state.milli < 1000 {
+        state.calm = 0;
+        state.milli = (state.milli + SHRINK_STEP).min(1000);
+        return Some(state.milli);
+    }
+    None
+}
+
+fn shrink_step(level: u32, card_over: bool, card_past: bool, card_near: bool) {
+    if !shrink_enabled() {
+        return;
+    }
+    // A parte das cenas segue o "Segurar a VRAM" do launcher (`LARP_POOL_LIMIT`; "auto" liga em 8 GB), como na 2.4.28.
+    let locked = scene_hold_on() && crate::framewarp::scene_locked();
+    let card_near = card_near || (locked && figures().is_some_and(|f| f.used.saturating_add(SCENE_ROOM) > f.system));
+    let Ok(mut s) = SHRINK.try_lock() else { return };
+    let milli = s.milli;
+    let scene = hold_scene_budget(locked, card_near || card_past, milli, crate::host::now_ms(), &mut s.last_scene_ms);
+    if let Some(milli) = shrink_next(&mut s, level, card_over, card_past, card_near, scene, SHRINK_LEAST)
+        && crate::pager::shrink_categories(milli)
+    {
+        tracing::info!(
+            percent = milli / 10,
+            scene,
+            card_mb = figures().map_or(0, |f| f.used >> 20),
+            system_mb = figures().map_or(0, |f| f.system >> 20),
+            "streaming budget: the title's streamed textures and geometry held to {}% of the start's (Sherex: a scene, \
+             or the card past the system's budget with the far textures at their thinnest; LARP_STREAM_SHRINK=0 turns it off)",
+            milli / 10
+        );
+    }
+}
+
 /// `LARP_RC_NEAR_TEXTURES` (ligado sem valor; `0` desliga). Só age com a textura um nível abaixo.
 fn prefer_near_detail() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -567,6 +686,9 @@ pub(crate) fn pressure_tick(frame: u64) {
             "streaming pressure: far streamed textures thinned to level {level} of {MOST_PRESSURE} (0: as the title \
              chooses); the nearest keep their detail longest"
         );
+    }
+    if let Some(f) = card.as_ref().filter(|f| f.system > 0) {
+        shrink_step(p.level, f.used > f.target(), f.used > f.system, f.used.saturating_add(NEAR_ROOM) > f.system);
     }
     if prefer_near_detail() {
         let was = NEAR_DETAIL.load(Relaxed);
@@ -1242,6 +1364,35 @@ mod tests {
 #[cfg(test)]
 mod sherex_budget_tests {
     use super::*;
+
+    #[test]
+    fn the_stream_budget_shrinks_in_scenes_and_at_the_budget_and_grows_back_slowly() {
+        let new = || Shrink { milli: 1000, hot: 0, calm: 0, last_scene_ms: None };
+        let mut s = new();
+        assert_eq!(shrink_next(&mut s, 0, false, false, true, true, SHRINK_LEAST), Some(SCENE_LEAST));
+        assert_eq!(shrink_next(&mut s, 0, false, false, false, false, SHRINK_LEAST), Some(SHRINK_LEAST));
+        let mut s = new();
+        for _ in 0..SHRINK_FRAMES - 1 {
+            assert_eq!(shrink_next(&mut s, MOST_PRESSURE, true, true, true, false, SHRINK_LEAST), None);
+        }
+        assert_eq!(shrink_next(&mut s, MOST_PRESSURE, true, true, true, false, SHRINK_LEAST), Some(900));
+        for _ in 0..GROW_FRAMES - 1 {
+            assert_eq!(shrink_next(&mut s, 0, false, false, false, false, SHRINK_LEAST), None);
+        }
+        assert_eq!(shrink_next(&mut s, 0, false, false, false, false, SHRINK_LEAST), Some(1000));
+    }
+
+    #[test]
+    fn brief_camera_unlocks_keep_a_scene_budget_while_the_card_is_near_its_limit() {
+        let mut seen = None;
+        assert!(!hold_scene_budget(false, true, SCENE_LEAST, 500, &mut seen));
+        assert!(hold_scene_budget(true, true, SCENE_LEAST, 1000, &mut seen));
+        assert!(hold_scene_budget(false, true, SCENE_LEAST, 1200, &mut seen));
+        assert!(hold_scene_budget(false, true, SCENE_LEAST, 2499, &mut seen));
+        assert!(!hold_scene_budget(false, true, SCENE_LEAST, 2500, &mut seen));
+        assert!(!hold_scene_budget(false, false, SCENE_LEAST, 1200, &mut seen));
+        assert!(!hold_scene_budget(false, true, SHRINK_LEAST, 1200, &mut seen));
+    }
 
     #[test]
     fn the_nearest_band_keeps_its_detail_only_with_room_and_one_level_down() {

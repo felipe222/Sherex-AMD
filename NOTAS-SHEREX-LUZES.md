@@ -1,4 +1,4 @@
-# Sherex AMD 2.6.28 (base 2.5.28 Reclaim 3 + Light 4 do Moon)
+# Sherex AMD 2.5.28 (base 2.5.28 Reclaim 3 + Light 4 do Moon, com o nosso por cima)
 
 Pacote completo: extraia a pasta inteira (ou atualize pelo launcher). Vem tudo: mods (Kerosene, Lafy Music,
 TrueKeys, MFG), runtimes (D3D12, FSR, XeSS, DLSS, Streamline), shaders e configurações padrão.
@@ -24,6 +24,11 @@ TrueKeys, MFG), runtimes (D3D12, FSR, XeSS, DLSS, Streamline), shaders e configu
   (`Fsr4DoNotLoadAmdxc64`): no driver 32.0.21045.35002 o remendo do FSR 4 na RX 6000 derrubava a preparação
   dos shaders.
 - **Envio enquanto prepara** fica com o motor (a Light 4 desligava).
+- **Streaming nas cenas** (nossa 2.4.28 + "segurar entre cortes" do Radeon City): numa cena com a placa perto do
+  limite o orçamento de streaming cai para 35% de uma vez e volta depois dela; fora delas, 10% por passo enquanto a
+  placa passa do orçamento do Windows, de volta devagar com folga. A parte das cenas segue o "Segurar a VRAM" do
+  launcher; `LARP_STREAM_SHRINK=0` desliga tudo.
+- **A distância de desenho de 40% da Light 4** só vale quando o jogador não escolheu outra (passava por cima).
 - **Lista do pacote completa** (`sherex-files.txt`): o aviso "Completar instalação" volta a achar o que falta.
 
 ## Fora do pacote
