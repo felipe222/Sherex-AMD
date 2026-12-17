@@ -288,6 +288,9 @@ fn mfg_universal_json_for_xemfg(existing: &str, frames: u32, standalone: bool) -
 /// `MFGUnlocker.asi` while sharing the engine's `xess\libxess_fg.dll` and `xess\libxell.dll`.
 /// Keeps DXGI spoofing, upscaler hijacking, ImGui overlay, and all hotkeys disabled so FSR 4.1.2,
 /// native XeFG HUD-less inputs, and Backspace remain untouched.
+/// Sherex: `Fsr4DoNotLoadAmdxc64`: OptiScaler never loads or hooks the AMD shader compiler (its FSR 4
+/// on RDNA2 patch). With the AMD driver 32.0.21045.35002 that patch crashed the compiler in 7 of 9
+/// players' runs that loaded it (shader preparation, `amdxc64.dll`); the engine's own FSR 4 is used.
 fn optiscaler_ini_for_xemfg(xess_dir: &Path) -> String {
     let fg_path = xess_dir.join("libxess_fg.dll");
     let ll_path = xess_dir.join("libxell.dll");
@@ -324,6 +327,9 @@ fn optiscaler_ini_for_xemfg(xess_dir: &Path) -> String {
          \r\n\
          [Plugins]\r\n\
          LoadAsiPlugins=true\r\n\
+         \r\n\
+         [FSR]\r\n\
+         Fsr4DoNotLoadAmdxc64=true\r\n\
          \r\n\
          [fakenvapi]\r\n\
          UseFakenvapi=false\r\n\
@@ -2304,6 +2310,7 @@ mod tests {
         assert!(opti.contains("OverlayMenu=false\r\n"));
         assert!(opti.contains("Dxgi=false\r\n"));
         assert!(opti.contains("LoadAsiPlugins=true\r\n"));
+        assert!(opti.contains("[FSR]\r\nFsr4DoNotLoadAmdxc64=true\r\n"));
         assert!(opti.contains(r"XeFGPath=C:\game\xess\libxess_fg.dll"));
         assert!(opti.contains(r"XeLLPath=C:\game\xess\libxell.dll"));
         assert!(is_managed_larp_env("LARP_OPTISCALER"));
