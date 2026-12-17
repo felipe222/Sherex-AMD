@@ -270,8 +270,9 @@ def translate_text(text: str, lang: str) -> str:
     out = text
     for src, dst in _I18N_FRAGMENTS:
         a, b = (src, dst) if lang == "en" else (dst, src)
-        if a in out:
-            out = out.replace(a, b)
+        # Fronteira de palavra: sem isso, o fragmento EN "Detect" casa dentro
+        # do PT "Detectar" e cada retradução acrescenta um "ar".
+        out = re.sub(r"(?<!\w)" + re.escape(a) + r"(?!\w)", lambda _m: b, out)
     return out
 
 
@@ -3209,7 +3210,7 @@ class SherexLauncherWindow(QMainWindow):
         latest = str(self.prefs.get("protonLatestKnown") or "").strip()
         parts = [f"Selecionado: {sel_txt}"]
         if latest:
-            parts.append(f"última disponível: GE-Proton{latest}")
+            parts.append(f"Última disponível: GE-Proton{latest}")
         if self._proton_auto_update_enabled():
             parts.append("auto-instalação da última versão: ligada")
         if note:
@@ -5321,6 +5322,9 @@ def run_smoke_test(win: SherexLauncherWindow) -> int:
     assert win.btn_prepare.text() == "Prepare Shaders", win.btn_prepare.text()
     assert "Sherex Standard" in win.btn_sherex_standard.text()
     assert "Install recommended GE-Proton" in win.btn_install_proton.text()
+    assert win.btn_refresh_proton.text() == "Detect", win.btn_refresh_proton.text()
+    assert win.btn_check_upd.text() == "Check", win.btn_check_upd.text()
+    assert win.btn_refresh_runtimes.text() == "Re-check", win.btn_refresh_runtimes.text()
     assert win.cmb_menu_lang.currentData() == "en", "combo F10 deve sincronizar"
     prefs_on_disk = json.loads(Path(win.paths["prefs"]).read_text(encoding="utf-8"))
     assert prefs_on_disk.get("lang") == "en", "idioma deve persistir em linux-prefs.json"
@@ -5331,6 +5335,18 @@ def run_smoke_test(win: SherexLauncherWindow) -> int:
     assert win.tabs.tabText(0) == "Jogar"
     assert win.btn_play.text() == "Jogar"
     assert "Idioma" in win.btn_language.text()
+    # Retraduzir não pode corromper os botões (ex.: "Detect" dentro de
+    # "Detectar" acrescentava um "ar" a cada passagem em português).
+    assert win.btn_refresh_proton.text() == "Detectar", win.btn_refresh_proton.text()
+    assert win.btn_check_upd.text() == "Verificar", win.btn_check_upd.text()
+    assert win.btn_refresh_runtimes.text() == "Reverificar", win.btn_refresh_runtimes.text()
+    for _ in range(3):
+        assert translate_text("Detectar", "pt") == "Detectar"
+        assert translate_text("Detect", "en") == "Detect"
+        assert translate_text("Verificar", "pt") == "Verificar"
+        assert translate_text("Check", "en") == "Check"
+        assert translate_text("Reverificar", "pt") == "Reverificar"
+        assert translate_text("Re-check", "en") == "Re-check"
     # Automático segue o locale do PC (pt-* -> pt, resto -> en).
     _old_lang_env = {k: os.environ.get(k) for k in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")}
     try:
