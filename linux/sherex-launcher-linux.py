@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from PyQt6.QtCore import QEvent, QObject, QPointF, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QFont, QTextCursor, QWheelEvent
+from PyQt6.QtGui import QAction, QFont, QTextCursor, QWheelEvent
 from PyQt6.QtWidgets import (
     QAbstractSpinBox,
     QApplication,
@@ -45,6 +45,7 @@ from PyQt6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QProgressBar,
@@ -190,6 +191,89 @@ SETTING_VALUE_LABELS = {
     "3x": "3×",
     "4x": "4×",
 }
+
+I18N_PT_EN: dict[str, str] = {'<b>Configuração recomendada (padrão oficial AMD):</b> FSR Qualidade + Intel XeSS Frame Generation 2× (envia <code>LARP_XESS_FG=2</code> ao jogo e ao Heroic; usa o runtime em <code>xess/</code>).': '<b>Recommended configuration (official AMD default):</b> FSR Quality + Intel XeSS Frame Generation 2× (sends <code>LARP_XESS_FG=2</code> to the game and to Heroic; uses the runtime in <code>xess/</code>).', '<b>Runtime Intel XeSS 3.0.2 necessário:</b> XeSS ou XeMFG está selecionado, mas as DLLs (libxess.dll, libxess_fg.dll, libxell.dll) não estão instaladas em xess/.': '<b>Intel XeSS 3.0.2 runtime required:</b> XeSS or XeMFG is selected, but the DLLs (libxess.dll, libxess_fg.dll, libxell.dll) are not installed in xess/.', '<b>XeSS acima de 2× (XeMFG via OptiScaler, experimental):</b> o OptiScaler v10 carrega o MFG-Unlocker para desbloquear XeSS FG de 2× a 6× na AMD (só testado no Windows; requer runtime Intel XeSS 3.0.2).': '<b>XeSS above 2× (XeMFG via OptiScaler, experimental):</b> OptiScaler v10 loads MFG-Unlocker to unlock XeSS FG from 2× to 6× on AMD (only tested on Windows; requires the Intel XeSS 3.0.2 runtime).', 'Abrir arquivo de log': 'Open log file', 'Abrir pasta de logs': 'Open logs folder', 'Abrir pasta de saves': 'Open saves folder', 'Aguardando início...': 'Waiting to start...', 'Alterações em launcher-config.json e bindings.ini são salvas automaticamente.': 'Changes to launcher-config.json and bindings.ini are saved automatically.', 'Alto': 'High', 'Ambiente e Manutenção': 'Environment and Maintenance', 'Aplica o layout Classic PC do launcher Windows: LT = Mouse2, A = Space/Enter, LS = Shift, B = Ctrl/Backspace, X = B, Y = F, DpadRight = E/Right, InvertY = 0 e ativa LARP_MNK=1.': 'Applies the Classic PC layout from the Windows launcher: LT = Mouse2, A = Space/Enter, LS = Shift, B = Ctrl/Backspace, X = B, Y = F, DpadRight = E/Right, InvertY = 0 and enables LARP_MNK=1.', 'Aplicar Classic PC (padrão Windows)': 'Apply Classic PC (Windows default)', 'Aplicar XeSS 2× (padrão)': 'Apply XeSS 2× (default)', 'Armazenamento do jogo:': 'Game storage:', 'Armazenamento: HD (DirectStorage anti-gargalo)': 'Storage: HDD (DirectStorage anti-bottleneck)', 'Armazenamento: SSD (padrão)': 'Storage: SSD (default)', 'Atalho detectado no Heroic (execução direta via sherex-linux.sh — igual ao botão Jogar).': 'Shortcut detected in Heroic (direct launch via sherex-linux.sh — same as the Play button).', 'Ativar XeMFG': 'Enable XeMFG', 'Atualizar Diagnóstico': 'Refresh Diagnostics', 'Atualizar Launcher Linux': 'Update Linux Launcher', 'Atualizar agora': 'Update now', 'Atualizar automaticamente ao iniciar': 'Update automatically on startup', 'Atualizar jogo no Heroic': 'Update game in Heroic', 'Atualização': 'Update', 'Atualização concluída': 'Update complete', 'Atualização de shaders obrigatória': 'Mandatory shader update', 'Atualizações (repositório oficial lyrio4148-code/Sherex-AMD)': 'Updates (official lyrio4148-code/Sherex-AMD repository)', 'Auto-centralizar veículo:': 'Vehicle auto-centering:', 'Automático (prioriza GE-Proton mais novo)': 'Automatic (prefers the newest GE-Proton)', 'Avançado': 'Advanced', 'Aviso: com Economia de VRAM (vramSaver) ligada, waterFix não tem efeito (mantém economia de VRAM em 8 GB).': 'Warning: with VRAM Saving (vramSaver) on, waterFix has no effect (keeps VRAM saving at 8 GB).', 'Aviso: estas opções vêm desligadas no Linux por padrão e só foram exercitadas no Windows. Opções exclusivas de driver Windows (Anti-Lag 2 e Tela cheia exclusiva RSR) ficam ocultas e travadas em false.': 'Warning: these options are off by default on Linux and have only been tested on Windows. Windows-driver-only options (Anti-Lag 2 and RSR exclusive fullscreen) are hidden and locked to false.', 'Ação': 'Action', 'Ações nativas (NativeActions)': 'Native actions (NativeActions)', 'Baixa a última versão estável oficial do GE-Proton (GloriousEggroll/proton-ge-custom, mín. 11-16+), verifica o SHA-512, instala em ~/.local/share/Steam/compatibilitytools.d e já deixa selecionada acima. Versões antigas não são apagadas.': 'Downloads the latest official stable version of GE-Proton (GloriousEggroll/proton-ge-custom, min. 11-16+), verifies the SHA-512, installs it to ~/.local/share/Steam/compatibilitytools.d and leaves it selected above. Older versions are not deleted.', 'Baixo': 'Low', 'Cache limpo': 'Cache cleared', 'Caminho inválido': 'Invalid path', 'Caminhos (launcher-config.json)': 'Paths (launcher-config.json)', 'Caminhos salvos': 'Paths saved', 'Canal:': 'Channel:', 'Cancelar': 'Cancel', 'Carregando metadados via sherex-plan...': 'Loading metadata via sherex-plan...', 'Carregando versões do repositório oficial...': 'Loading versions from the official repository...', 'Carregando...': 'Loading...', 'Cidade · Meta 30 FPS': 'City · 30 FPS Target', 'Cidade · Texturas próximas': 'City · Nearby Textures', "Clique em 'Listar versões' e escolha uma versão primeiro.": "Click 'List versions' and choose a version first.", 'Configuração rápida salva': 'Quick configuration saved', 'Configuração salva': 'Configuration saved', 'Consultando repositório oficial do launcher...': 'Checking the official launcher repository...', 'Controle (Xbox / PS)': 'Controller (Xbox / PS)', 'Controles e DualSense (launcher-config.json)': 'Controls and DualSense (launcher-config.json)', 'Copiar': 'Copy', 'Criar atalho no menu (.desktop)': 'Create menu shortcut (.desktop)', 'Criar jogo no Heroic Games Launcher': 'Create game in Heroic Games Launcher', 'Desempenho': 'Performance', 'Desenha em resolução menor e amplia a imagem.': 'Renders at a lower resolution and upscales the image.', 'Desligado': 'Off', 'Detectar': 'Detect', 'Diagnóstico do ambiente Linux': 'Linux environment diagnostics', 'Direção no teclado (KeyboardDriving)': 'Keyboard driving (KeyboardDriving)', 'Em execução': 'Running', 'Equilibrado': 'Balanced', 'Erro ao aplicar XeSS 2×': 'Error applying XeSS 2×', 'Erro ao aplicar perfil Classic PC': 'Error applying Classic PC profile', 'Erro ao aplicar preset': 'Error applying preset', 'Erro ao instalar runtime': 'Error installing runtime', 'Erro ao limpar cache': 'Error clearing cache', 'Erro ao restaurar bindings.ini': 'Error restoring bindings.ini', 'Erro ao salvar Upscaling': 'Error saving Upscaling', 'Erro ao salvar XeMFG': 'Error saving XeMFG', 'Erro ao salvar ajuste gráfico': 'Error saving graphics adjustment', 'Erro ao salvar armazenamento': 'Error saving storage', 'Erro ao salvar bindings.ini': 'Error saving bindings.ini', 'Erro ao salvar gráfico': 'Error saving graphic', 'Erro ao salvar gráficos': 'Error saving graphics', 'Erro ao salvar local do jogo': 'Error saving game location', 'Erro ao salvar opção rápida': 'Error saving quick option', 'Erro ao salvar perfil': 'Error saving profile', 'Erro de inicialização': 'Startup error', 'Erro nos caminhos': 'Error in paths', 'Escolher pasta...': 'Choose folder...', 'Estável (stable)': 'Stable (stable)', 'Executar --setup (Prefixo + d3dcompiler_47.dll)': 'Run --setup (Prefix + d3dcompiler_47.dll)', 'Execução direta (independente do Heroic)': 'Direct launch (independent of Heroic)', 'Execução e Controles': 'Launch and Controls', 'Execução no Linux': 'Launch on Linux', 'Experimental no Linux': 'Experimental on Linux', 'Fechar': 'Close', 'Filtrar linhas exibidas...': 'Filter displayed lines...', 'Filtro:': 'Filter:', 'GE-Proton (mín. 11-16+):': 'GE-Proton (min. 11-16+):', 'GE-Proton recomendado': 'Recommended GE-Proton', 'GE-Proton: seguindo com o atual': 'GE-Proton: continuing with the current one', 'Gerador:': 'Generator:', 'Gráficos': 'Graphics', 'Gráficos rápidos (salva imediatamente)': 'Quick graphics (saves immediately)', 'Gráficos salvos': 'Graphics saved', 'HD (disco mecânico — anti-gargalo)': 'HDD (mechanical drive — anti-bottleneck)', 'Hardware detectado no Linux': 'Hardware detected on Linux', 'Idioma do menu F10 / notificações:': 'F10 menu / notifications language:', 'Iniciando Proton e analisando arquivos de shader (~1–2 min na 1ª vez)...': 'Starting Proton and analyzing shader files (~1–2 min the first time)...', 'Insere quadros gerados entre os quadros renderizados.': 'Inserts generated frames between rendered frames.', 'Instalar GE-Proton recomendado': 'Install recommended GE-Proton', 'Instalar XeSS 3.0.2': 'Install XeSS 3.0.2', 'Instalar selecionada': 'Install selected', 'Inverter eixo Y (InvertY)': 'Invert Y axis (InvertY)', 'Jogabilidade:': 'Gameplay:', 'Jogar': 'Play', 'Jogar (prepare os shaders)': 'Play (prepare the shaders)', 'Já existe uma execução em andamento.': 'A run is already in progress.', 'Launcher Linux atualizado': 'Linux launcher updated', 'Ligada, verifica e instala automaticamente a última versão estável do GE-Proton ao abrir o launcher e antes de Jogar/Preparar shaders (também pelo wrapper/Heroic). Se estiver offline, segue com o Proton já instalado.': 'When on, automatically checks for and installs the latest stable version of GE-Proton when opening the launcher and before Play/Prepare Shaders (also via the wrapper/Heroic). If offline, it continues with the Proton already installed.', 'Limite de FPS:': 'FPS limit:', 'Limpar': 'Clear', 'Limpar cache de shaders': 'Clear shader cache', 'Limpar cache de shaders (preserva saves)': 'Clear shader cache (keeps saves)', 'Listar versões': 'List versions', 'Local do jogo inválido': 'Invalid game location', 'Local do jogo salvo': 'Game location saved', 'Local do jogo:': 'Game location:', 'Manutenção e Atalhos': 'Maintenance & Shortcuts', 'Mapeamento de teclas (bindings.ini)': 'Key mapping (bindings.ini)', 'Mira 1:1 nativa (NativeAim)': 'Native 1:1 aiming (NativeAim)', 'Modo de Corrida (SprintMode):': 'Sprint Mode (SprintMode):', 'Modo:': 'Mode:', 'Mouse e teclado': 'Mouse and keyboard', 'Mouse nos menus (MenuMouse)': 'Mouse in menus (MenuMouse)', 'Máximo': 'Maximum', 'Médio': 'Medium', 'Mínimo': 'Minimum', 'Nativo': 'Native', 'Nenhum atalho no Heroic criado ainda.': 'No Heroic shortcut created yet.', 'Nenhum pacote listado.': 'No packages listed.', 'Nenhum resquício do TrueKeys encontrado na pasta do jogo.': 'No trace of TrueKeys found in the game folder.', 'Notificações desktop (notify-send)': 'Desktop notifications (notify-send)', 'Núcleos lógicos:': 'Logical cores:', 'O botão Jogar executa sherex-linux.sh → sherex-plan → umu-run/GE-Proton diretamente, sem abrir nem depender do Heroic.': 'The Play button runs sherex-linux.sh → sherex-plan → umu-run/GE-Proton directly, without opening or depending on Heroic.', 'Obrigatório preparar os shaders após atualizar a versão.': 'You must prepare the shaders after updating the version.', 'Opções principais': 'Main options', 'Pacotes oficiais baixados com verificação SHA-256 para a pasta raiz do port.': "Official packages downloaded with SHA-256 verification to the port's root folder.", 'Padrão (monitor/jogo)': 'Standard (monitor/game)', 'Padrão Sherex\n1920 × 1080 · RT baixo\nFSR Qualidade · XeSS FG 2×': 'Sherex Standard\n1920 × 1080 · Low RT\nFSR Quality · XeSS FG 2×', 'Parar': 'Stop', 'Pasta do jogo não definida.': 'Game folder not set.', 'Pasta...': 'Folder...', 'Perfil Classic PC aplicado': 'Classic PC profile applied', 'Perfil de console:': 'Console profile:', 'Perfil gráfico': 'Graphics profile', 'Perfil padrão do Sherex: 1920x1080, sem ultrawide/MFG, FSR Qualidade + XeSS FG 2×. Luzes Sherex continua livre como escolha sua nos dois perfis.': 'Sherex standard profile: 1920x1080, no ultrawide/MFG, FSR Quality + XeSS FG 2×. Sherex Lights remains your free choice in both profiles.', 'Personalizado\nUse seus ajustes salvos ou escolha um nível de qualidade.': 'Custom\nUse your saved settings or choose a quality level.', 'Placas antigas ou de 6 GB': 'Older or 6 GB GPUs', 'Placas de 10 a 12 GB, RX 7600 XT, RX 9060 XT': '10 to 12 GB GPUs, RX 7600 XT, RX 9060 XT', 'Placas de 16 GB (RX 6800, RX 7800 XT)': '16 GB GPUs (RX 6800, RX 7800 XT)', 'Placas de 4 GB (RX 6500 XT): textura simples, sem engasgar': '4 GB GPUs (RX 6500 XT): simple textures, no stuttering', 'Placas de 8 GB (testado na RX 6600)': '8 GB GPUs (tested on the RX 6600)', 'Placas de topo: RX 6800 XT a 6950 XT, RX 7900, RX 9070 (imagem mais nítida)': 'High-end GPUs: RX 6800 XT to 6950 XT, RX 7900, RX 9070 (sharper image)', 'Preferências Linux salvas': 'Linux preferences saved', 'Preparar Shaders': 'Prepare Shaders', 'Preparar Shaders agora': 'Prepare Shaders now', 'Preparação de Shaders': 'Shader Preparation', 'Preparação de shaders concluída com sucesso.': 'Shader preparation completed successfully.', 'Presets gráficos (settings.ini)': 'Graphics presets (settings.ini)', 'Progresso: — · Cache: — · Pipelines: — · Tempo: 00:00': 'Progress: — · Cache: — · Pipelines: — · Time: 00:00', 'Pronto': 'Ready', 'Proton e Tela cheia (Linux)': 'Proton and Fullscreen (Linux)', 'Qual Xbox o jogo simula. Series S exige menos da GPU.': 'Which Xbox the game simulates. Series S is less demanding on the GPU.', 'Qualidade': 'Quality', 'Radeon City (RX 7600 8 GB): cidade em 75%, textura um nível abaixo com a de perto inteira, sem geração de quadros': 'Radeon City (RX 7600 8 GB): city at 75%, textures one level lower with nearby textures at full quality, no frame generation', 'Radeon City: o mesmo com FSR equilibrado, para 30 fps de verdade': 'Radeon City: the same with Balanced FSR, for a true 30 fps', 'Recarregar': 'Reload', 'Recomendado para este PC: ...': 'Recommended for this PC: ...', 'Remover TrueKeys': 'Remove TrueKeys', 'Remover TrueKeys da pasta do jogo': 'Remove TrueKeys from the game folder', 'Remover atalho do menu (.desktop)': 'Remove menu shortcut (.desktop)', 'Resolução:': 'Resolution:', 'Restaura o loader original do jogo se o TrueKeys tiver ficado na pasta compartilhada (preserva truekeys.ini).': "Restores the game's original loader if TrueKeys was left in the shared folder (keeps truekeys.ini).", 'Restaurar Padrão Sherex/VODKA': 'Restore Sherex Standard/VODKA', 'Reverificar': 'Re-check', 'Roda de armas (WheelWeaponSwitch)': 'Weapon wheel (WheelWeaponSwitch)', 'Runtime instalado': 'Runtime installed', 'Runtimes verificados': 'Runtimes verified', 'Runtimes verificados (FSR, XeSS, MFG-Unlocker, D3D12)': 'Verified runtimes (FSR, XeSS, MFG-Unlocker, D3D12)', 'SSD (padrão — leitura paralela)': 'SSD (standard — parallel reads)', 'Selecione a pasta que contém game_scarlett_master.exe': 'Select the folder containing game_scarlett_master.exe', 'Sempre instalar a última versão disponível': 'Always install the latest available version', 'Sensibilidade (Sensitivity):': 'Sensitivity (Sensitivity):', 'Sensibilidade de mira (AimSensitivity):': 'Aim sensitivity (AimSensitivity):', 'Sincroniza presets, descrições, regras de compatibilidade e políticas do repositório oficial lyrio4148-code/Sherex-AMD (e recompila sherex-plan se o código-fonte local estiver disponível).': 'Syncs presets, descriptions, compatibility rules, and policies from the official lyrio4148-code/Sherex-AMD repository (and rebuilds sherex-plan if the local source code is available).', 'Sincronizar alterações de execução no Heroic automaticamente': 'Automatically sync run changes in Heroic', 'Sistema:': 'System:', 'Tamanho da janela do jogo.': 'Game window size.', 'Taxa de quadros máxima do jogo.': 'Maximum game frame rate.', 'Teclas (separadas por vírgula)': 'Keys (comma-separated)', 'Tela cheia automática via sherex-fullscreen.py (EWMH, lançamento direto e Heroic)': 'Automatic fullscreen via sherex-fullscreen.py (EWMH, direct launch and Heroic)', 'Teste / Pré-release (test)': 'Test / Pre-release (test)', 'Ultra Desempenho': 'Ultra Performance', 'Ultra Qualidade': 'Ultra Quality', 'Uma nova versão do Sherex foi instalada. É obrigatório preparar os shaders antes de jogar.\n\nA preparação de shaders será iniciada agora.': 'A new version of Sherex has been installed. You must prepare the shaders before playing.\n\nShader preparation will start now.', 'Upscaling e Frame Generation': 'Upscaling and Frame Generation', 'Usa seus ajustes salvos e libera resolução, upscaler, frame generation e presets.': 'Uses your saved settings and unlocks resolution, upscaler, frame generation, and presets.', 'Valor inválido / incompleto': 'Invalid / incomplete value', 'Ver Console': 'View Console', 'Verificando GE-Proton…': 'Checking GE-Proton…', 'Verificando atualização...': 'Checking for updates...', 'Verificar': 'Check', 'Versão instalada: ...': 'Installed version: ...', 'Versões': 'Versions', 'Wrapper ausente': 'Wrapper missing', 'XeMFG atualizado': 'XeMFG updated', 'bindings.ini restaurado': 'bindings.ini restored', 'bindings.ini salvo': 'bindings.ini saved', 'settings.ini: ... (salva automaticamente)': 'settings.ini: ... (saves automatically)', '▸ Experimental no Linux (recursos novos testados no Windows)': '▸ Experimental on Linux (new features tested on Windows)', 'Automático': 'Auto', 'Automático (do PC)': 'Automatic (PC)', 'Idioma': 'Language', 'Idioma do launcher': 'Launcher language', 'Resolução (launch):': 'Resolution (launch):', 'Pular introdução (-skipToIIS)': 'Skip intro (-skipToIIS)', 'Stream Budget (MB, vazio = auto):': 'Stream Budget (MB, blank = auto):', 'Card Budget (MB, vazio = auto):': 'Card Budget (MB, blank = auto):', 'Segurar VRAM (vramHold):': 'Hold VRAM (vramHold):', 'Cenas': 'Scenes', 'Jogo': 'Game', 'Limite vramHoldMb (MB >= 1024, vazio = auto):': 'vramHoldMb limit (MB >= 1024, blank = auto):', 'Governador de Detalhe:': 'Detail Governor:', 'Ligado': 'On', 'Preencher a tela:': 'Fill screen:', 'Esticar (sem bordas)': 'Stretch (borderless)', 'Cortar': 'Crop', 'Bordas pretas': 'Black bars', 'RT Hold Frames (vazio = padrão):': 'RT Hold Frames (blank = default):', 'Mip Bias (vazio = padrão):': 'Mip Bias (blank = default):', 'Tipo de armazenamento (DirectStorage):': 'Storage type (DirectStorage):', 'DirectStorage Cache (GB, vazio = auto):': 'DirectStorage Cache (GB, blank = auto):', 'Economia de VRAM (vramSaver)': 'VRAM Saver (vramSaver)', 'Correção de água/vidro (waterFix)': 'Water/glass fix (waterFix)', 'Correção de clima (weatherFix)': 'Weather fix (weatherFix)', 'Allow Tearing (VRR / Baixa latência)': 'Allow Tearing (VRR / Low latency)', 'Defer Lists (tradução em threads)': 'Defer Lists (threaded translation)', 'Async Compute (não recomendado em AMD)': 'Async Compute (not recommended on AMD)', 'Overlay de desempenho (F9)': 'Performance overlay (F9)', 'Teclado e Mouse no jogador (LARP_MNK)': 'Keyboard and mouse for the player (LARP_MNK)', 'Ícones dos botões:': 'Button icons:', 'Teclado': 'Keyboard', 'Controle PlayStation (DualShock/DualSense):': 'PlayStation controller (DualShock/DualSense):', 'Direto (HID)': 'Direct (HID)', 'Gatilhos adaptativos DualSense': 'DualSense adaptive triggers', 'Força dos gatilhos:': 'Trigger strength:', 'Forte (PS5)': 'Strong (PS5)', 'Fraco': 'Weak', 'Barra de luz DualSense:': 'DualSense light bar:', 'Dinâmica (jogo)': 'Dynamic (game)', 'Desligada': 'Off', 'Azul': 'Blue', 'Vermelho': 'Red', 'Âmbar': 'Amber', 'Branco': 'White', 'Hápticos DualSense (USB)': 'DualSense haptics (USB)', 'TrueKeys (teclado/mouse nativo)': 'TrueKeys (native keyboard/mouse)', 'Lafy Music (rádio customizada)': 'Lafy Music (custom radio)', 'Kerosene (mod menu)': 'Kerosene (mod menu)', 'XeMFG Multiplicador (2-6):': 'XeMFG multiplier (2-6):', 'XeSS FG 2x-6x em NVIDIA': 'XeSS FG 2x-6x on NVIDIA', 'Pasta do jogo (gameDir):': 'Game folder (gameDir):', 'Executável VODKA (larpExe):': 'VODKA executable (larpExe):', 'Dados / Saves (dataDir):': 'Data / Saves (dataDir):', 'Cache de shaders (cacheDir):': 'Shader cache (cacheDir):', 'Arquivo bindings.ini (opcional):': 'bindings.ini file (optional):', 'Pasta shaderReplace (opcional):': 'shaderReplace folder (optional):', 'Padrão': 'Default', 'Personalizado': 'Custom', 'Perfil: Padrão Sherex': 'Profile: Sherex Standard', 'Perfil: Personalizado': 'Profile: Custom', 'Aplicado ao iniciar o jogo. A geração de quadros depende da placa e dos runtimes.': 'Applied when the game starts. Frame generation depends on the GPU and runtimes.', 'O preset grava as opções dele no F10; tudo que você mudar depois no launcher ou no F10 fica salvo e nunca mais é sobrescrito.': 'The preset writes its options to the F10; anything you change later in the launcher or the F10 stays saved and is never overwritten again.', 'Selecionado:': 'Selected:', 'Última disponível:': 'Latest available:', 'verificando…': 'checking…', 'não verificada (offline?)': 'not checked (offline?)', 'nenhum Proton selecionado': 'no Proton selected', '[Recomendado]': '[Recommended]', 'Raiz:': 'Root:', 'Instalado:': 'Installed:', 'sincronizado com': 'synced with', 'port local': 'local port', 'Nova versão:': 'New version:', 'Nova versão oficial disponível:': 'New official version available:', 'Recomendado para esta GPU:': 'Recommended for this GPU:', 'Recomendado para este PC:': 'Recommended for this PC:', 'Preset ativo:': 'Active preset:', 'Executável encontrado:': 'Executable found:', 'Aviso: game_scarlett_master.exe não encontrado em': 'Warning: game_scarlett_master.exe not found in', 'settings.ini:': 'settings.ini:', '(salva automaticamente)': '(saves automatically)', 'bindings.ini:': 'bindings.ini:', 'Etapa 1/3 — Escaneando arquivos do jogo': 'Step 1/3 — Scanning game files', 'Etapa 2/3 — Traduzindo shaders': 'Step 2/3 — Translating shaders', 'Etapa 3/3 — Compilando pipelines do jogo': 'Step 3/3 — Compiling game pipelines', 'Escaneando': 'Scanning', 'Traduzindo': 'Translating', 'Finalizado (código': 'Finished (code', 'Preparação interrompida ou falhou (código': 'Preparation stopped or failed (code', 'Instalando runtime': 'Installing runtime', 'instalado': 'installed', 'selecionado': 'selected', 'aplicado': 'applied', 'Ative Frame Generation para escolher o gerador (Intel XeSS 2× recomendado na AMD).': 'Enable Frame Generation to pick the generator (Intel XeSS 2× recommended on AMD).', 'O XeSS gera 2× em NVIDIA/AMD (3×/4× nas Intel Arc); no Linux usa xess/libxess_fg.dll (LARP_XESS_FG=2).': 'XeSS generates 2× on NVIDIA/AMD (3×/4× on Intel Arc); on Linux it uses xess/libxess_fg.dll (LARP_XESS_FG=2).', 'FSR da AMD: 2× em qualquer placa; 3×/4× com quadros do Sherex (experimental).': 'AMD FSR: 2× on any GPU; 3×/4× with Sherex-generated frames (experimental).', 'Desative Economia de VRAM (vramSaver) para usar waterFix.': 'Turn off VRAM Saver (vramSaver) to use waterFix.', 'Disco da pasta atual detectado: HD mecânico': 'Current folder disk detected: mechanical HDD', 'Disco da pasta atual detectado: SSD': 'Current folder disk detected: SSD', 'workers paralelos + cache automático em RAM.': 'parallel workers + automatic RAM cache.', 'encontrado(s)': 'found', 'AUSENTE': 'MISSING', 'HASH INVÁLIDO': 'INVALID HASH', 'não detectado (exigido pelo motor)': 'not detected (required by the engine)', 'FALTANDO (use --setup)': 'MISSING (use --setup)', 'sim': 'yes', 'não': 'no', 'automático': 'automatic', 'vazio = automático': 'blank = automatic', 'vazio = padrão': 'blank = default', 'em RAM': 'in RAM'}
+
+
+
+I18N_PT_EN.update({
+    "Instalar": "Install",
+    "Padrão (": "Default (",
+    "Padrão (do jogo/monitor)": "Default (game/monitor)",
+    "Não detectada": "Not detected",
+    "Máximo ★": "Maximum ★",
+    "Ultra ★": "Ultra ★",
+    "Alto ★": "High ★",
+    "Médio ★": "Medium ★",
+    "Baixo ★": "Low ★",
+    "Mínimo ★": "Minimum ★",
+    "Cidade · Texturas próximas ★": "City · Nearby textures ★",
+    "Cidade · Meta 30 FPS ★": "City · 30 FPS target ★",
+    LUZES_SHEREX_DEFAULT_DESC: (
+        "Experimental. Turns on Sherex's own lighting instead of ray tracing: the engine "
+        "does not build the ray structures (frees 600 to 960 MB of VRAM) and interior "
+        "light, fog, reflections and bounced light are done by Sherex, with a 150 MB "
+        "light memory. In game, F10, Lights tab (after Controls): 37 live adjustments "
+        "for each part of the light, saved in settings.ini. F9 shows the light memory. "
+        "While it is on, the F10 ray tracing options stay at minimum; turning it off "
+        "brings ray tracing and your previous settings back."
+    ),
+})
+
+# ---------------------------------------------------------------------------
+# Idioma (igual ao launcher Windows): Português/English, com "Automático
+# (do PC)" seguindo o locale (pt-* -> português, resto -> inglês). A escolha
+# fica em linux-prefs.json ("lang": auto|pt|en) e vale para a UI inteira do
+# launcher e para o menu F10/notificações (SHEREX_LANG/--lang resolvidos).
+# Como no Windows (i18n.ts), os textos são traduzidos por tabela pt<->en;
+# aqui a troca é imediata, sem recarregar a janela.
+# ---------------------------------------------------------------------------
+
+def system_lang() -> str:
+    for var in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        val = os.environ.get(var, "").strip().lower()
+        if val:
+            return "pt" if val.startswith("pt") else "en"
+    return "en"
+
+
+def resolve_lang(pref: str) -> str:
+    pref = str(pref or "auto").strip().lower()
+    if pref in ("pt", "en"):
+        return pref
+    return system_lang()
+
+
+_I18N_EN_PT: dict[str, str] = {}
+for _pt, _en in I18N_PT_EN.items():
+    _I18N_EN_PT.setdefault(_en, _pt)
+
+# Frases dinâmicas (com valores no meio): prefixos/trechos conhecidos.
+_I18N_FRAGMENTS: list[tuple[str, str]] = sorted(
+    ((k, v) for k, v in I18N_PT_EN.items() if len(k) >= 7),
+    key=lambda kv: -len(kv[0]),
+)
+
+
+def translate_text(text: str, lang: str) -> str:
+    """Traduz `text` para `lang` (pt|en) pela tabela; sem tradução, devolve igual."""
+    if not text or not text.strip():
+        return text
+    table = I18N_PT_EN if lang == "en" else _I18N_EN_PT
+    if text in table:
+        return table[text]
+    if "\n" in text:
+        parts = [translate_text(part, lang) for part in text.split("\n")]
+        joined = "\n".join(parts)
+        if joined != text:
+            return joined
+    out = text
+    for src, dst in _I18N_FRAGMENTS:
+        a, b = (src, dst) if lang == "en" else (dst, src)
+        if a in out:
+            out = out.replace(a, b)
+    return out
+
 
 EMBER_QSS = """
 QMainWindow, QWidget {
@@ -951,7 +1035,9 @@ class SherexLauncherWindow(QMainWindow):
         self.setStyleSheet(EMBER_QSS)
 
         self._build_ui()
+        self._apply_language()
         self._load_bootstrap()
+        self._apply_language()
         self._refresh_diagnostics()
         self._setup_log_timer()
 
@@ -965,8 +1051,128 @@ class SherexLauncherWindow(QMainWindow):
     # Config / Prefs / CLI helpers
     # ------------------------------------------------------------------
 
+    def _lang_pref(self) -> str:
+        pref = str(self.prefs.get("lang", "auto") or "auto").strip().lower()
+        return pref if pref in ("auto", "pt", "en") else "auto"
+
     def _lang(self) -> str:
-        return str(self.prefs.get("lang", "pt"))
+        """Idioma efetivo (pt|en): a preferência resolvida, como no Windows."""
+        return resolve_lang(self._lang_pref())
+
+    def _tr(self, text: str) -> str:
+        return translate_text(text, self._lang())
+
+
+    def _refresh_language_button(self) -> None:
+        pref = self._lang_pref()
+        lang = self._lang()
+        names = {
+            "auto": "Automático (do PC)" if lang == "pt" else "Automatic (PC)",
+            "pt": "Português",
+            "en": "English",
+        }
+        label = "Idioma" if lang == "pt" else "Language"
+        if hasattr(self, "btn_language"):
+            self.btn_language.setText(f"{label}: {names[pref]} ▾")
+            self.btn_language.setToolTip(
+                "Idioma do launcher e do menu F10 / notificações"
+                if lang == "pt"
+                else "Launcher and F10 menu / notifications language"
+            )
+        for key, act in getattr(self, "_lang_actions", {}).items():
+            act.setChecked(key == pref)
+            if key == "auto":
+                act.setText(names["auto"])
+
+    def _set_language(self, pref: str) -> None:
+        """Troca o idioma (auto|pt|en), persiste e retraduz na hora."""
+        pref = str(pref or "auto").strip().lower()
+        if pref not in ("auto", "pt", "en"):
+            pref = "auto"
+        self.prefs["lang"] = pref
+        self._save_prefs()
+        if hasattr(self, "cmb_menu_lang"):
+            idx = self.cmb_menu_lang.findData(pref)
+            if idx >= 0 and idx != self.cmb_menu_lang.currentIndex():
+                self.cmb_menu_lang.blockSignals(True)
+                self.cmb_menu_lang.setCurrentIndex(idx)
+                self.cmb_menu_lang.blockSignals(False)
+        self._apply_language()
+        self._log_console(
+            f"Sherex UI: idioma = {pref} (efetivo: {self._lang()})."
+        )
+
+    def _on_menu_lang_changed(self, _index: int = 0) -> None:
+        if self._syncing_ui:
+            return
+        self._set_language(str(self.cmb_menu_lang.currentData() or "auto"))
+
+    def _apply_language(self) -> None:
+        """Retraduz a UI inteira para o idioma efetivo (sem reiniciar)."""
+        lang = self._lang()
+        self._refresh_language_button()
+        skip = {
+            id(getattr(self, name, None))
+            for name in ("txt_console", "lbl_diag", "txt_log_filter")
+        }
+        for widget in self.findChildren(QWidget):
+            if id(widget) in skip:
+                continue
+            tip = widget.toolTip()
+            if tip:
+                new_tip = translate_text(tip, lang)
+                if new_tip != tip:
+                    widget.setToolTip(new_tip)
+            if isinstance(widget, QGroupBox):
+                title = widget.title()
+                new_title = translate_text(title, lang)
+                if new_title != title:
+                    widget.setTitle(new_title)
+            elif isinstance(widget, (QLabel, QPushButton, QCheckBox)):
+                if widget is getattr(self, "btn_language", None):
+                    continue
+                text = widget.text()
+                if text:
+                    new_text = translate_text(text, lang)
+                    if new_text != text:
+                        widget.setText(new_text)
+            elif isinstance(widget, QLineEdit):
+                ph = widget.placeholderText()
+                if ph:
+                    new_ph = translate_text(ph, lang)
+                    if new_ph != ph:
+                        widget.setPlaceholderText(new_ph)
+            elif isinstance(widget, QComboBox):
+                edit_text = widget.currentText()
+                widget.blockSignals(True)
+                try:
+                    for i in range(widget.count()):
+                        item = widget.itemText(i)
+                        new_item = translate_text(item, lang)
+                        if new_item != item:
+                            widget.setItemText(i, new_item)
+                finally:
+                    widget.blockSignals(False)
+                if widget.isEditable() and edit_text.startswith("/"):
+                    widget.setEditText(edit_text)
+            elif isinstance(widget, QTabWidget):
+                for i in range(widget.count()):
+                    tab_text = widget.tabText(i)
+                    new_tab = translate_text(tab_text, lang)
+                    if new_tab != tab_text:
+                        widget.setTabText(i, new_tab)
+            elif isinstance(widget, QTableWidget):
+                for i in range(widget.columnCount()):
+                    item = widget.horizontalHeaderItem(i)
+                    if item is not None:
+                        new_h = translate_text(item.text(), lang)
+                        if new_h != item.text():
+                            item.setText(new_h)
+        # Diagnóstico é texto técnico gerado: retraduz as linhas conhecidas.
+        if hasattr(self, "lbl_diag"):
+            diag = self.lbl_diag.toPlainText()
+            if diag:
+                self.lbl_diag.setPlainText(translate_text(diag, lang))
 
     def _notify_enabled(self) -> bool:
         return bool(self.prefs.get("notify", True))
@@ -983,7 +1189,7 @@ class SherexLauncherWindow(QMainWindow):
             "notify": True,
             "autoUpdateMode": "auto",
             "autoSyncHeroic": True,
-            "lang": "pt",
+            "lang": "auto",
             "shadersRequired": False,
             "shadersRequiredVersion": "",
             "lastInstalledVersion": "",
@@ -1256,6 +1462,29 @@ class SherexLauncherWindow(QMainWindow):
         title_box.addWidget(self.lbl_title)
         title_box.addWidget(self.lbl_subtitle)
         header.addLayout(title_box, 1)
+
+        # Botão de idioma (igual ao seletor "Idioma" do menu lateral do
+        # launcher Windows): Automático (do PC) / Português / English.
+        self.btn_language = QPushButton()
+        self.btn_language.setToolTip(
+            "Idioma do launcher e do menu F10 / notificações"
+        )
+        lang_menu = QMenu(self.btn_language)
+        self._lang_actions: dict[str, QAction] = {}
+        for pref, label in (
+            ("auto", "Automático (do PC)"),
+            ("pt", "Português"),
+            ("en", "English"),
+        ):
+            act = QAction(label, lang_menu)
+            act.setCheckable(True)
+            act.triggered.connect(
+                lambda _checked=False, p=pref: self._set_language(p)
+            )
+            lang_menu.addAction(act)
+            self._lang_actions[pref] = act
+        self.btn_language.setMenu(lang_menu)
+        header.addWidget(self.btn_language, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self.lbl_status_pill = QLabel("Pronto")
         self.lbl_status_pill.setStyleSheet(
@@ -1742,9 +1971,10 @@ class SherexLauncherWindow(QMainWindow):
         self._add_launch_check("viceCityPack", "Vice City Pack")
 
         self.cmb_menu_lang = QComboBox()
+        self.cmb_menu_lang.addItem("Automático (do PC)", "auto")
         self.cmb_menu_lang.addItem("Português (pt)", "pt")
         self.cmb_menu_lang.addItem("English (en)", "en")
-        self.cmb_menu_lang.currentIndexChanged.connect(lambda: self._schedule_save(self._tmr_save_launch, 0))
+        self.cmb_menu_lang.currentIndexChanged.connect(self._on_menu_lang_changed)
         self.exec_form.addRow("Idioma do menu F10 / notificações:", self.cmb_menu_lang)
         lay.addWidget(exec_box)
 
@@ -2341,7 +2571,7 @@ class SherexLauncherWindow(QMainWindow):
                 elif kind in ("opt_int", "opt_float"):
                     widget.setText("" if val is None else str(val))
 
-            lang_idx = self.cmb_menu_lang.findData(self._lang())
+            lang_idx = self.cmb_menu_lang.findData(self._lang_pref())
             if lang_idx >= 0:
                 self.cmb_menu_lang.setCurrentIndex(lang_idx)
 
@@ -2405,6 +2635,7 @@ class SherexLauncherWindow(QMainWindow):
             self._rebuild_graphics_form_inner()
         finally:
             self._syncing_ui = prev_sync
+        self._apply_language()
 
     def _rebuild_graphics_form_inner(self) -> None:
         while self.graphics_layout.count():
@@ -3948,7 +4179,7 @@ class SherexLauncherWindow(QMainWindow):
             return
         try:
             cfg = self._collect_launch_config()
-            new_lang = str(self.cmb_menu_lang.currentData() or "pt")
+            new_lang = str(self.cmb_menu_lang.currentData() or "auto")
             old_launch = self.bootstrap.get("config", {}).get("launch", {})
             # Resolução/ultrawide/MFG fora do padrão viram Personalizado (Windows).
             flip_custom = False
@@ -3958,7 +4189,7 @@ class SherexLauncherWindow(QMainWindow):
             ):
                 cfg["launch"]["sherexCustom"] = True
                 flip_custom = True
-            if cfg.get("launch") == old_launch and new_lang == self._lang():
+            if cfg.get("launch") == old_launch and new_lang == self._lang_pref():
                 return
             res = self._run_plan_sync(
                 ["config", "--config", str(self.paths["cfg"]), "--input", "-"],
@@ -4812,6 +5043,8 @@ class SherexLauncherWindow(QMainWindow):
 
 
 def run_smoke_test(win: SherexLauncherWindow) -> int:
+    # Smoke determinístico em português (o padrão novo é Automático/do PC).
+    win._set_language("pt")
     assert win.tabs.count() == 5, f"esperado 5 abas, obtido {win.tabs.count()}"
     assert "antiLag" not in win.launch_widgets, "antiLag deve ficar oculto no Linux"
     assert "exclusiveFullscreen" not in win.launch_widgets, "exclusiveFullscreen deve ficar oculto no Linux"
@@ -5071,10 +5304,63 @@ def run_smoke_test(win: SherexLauncherWindow) -> int:
     except RuntimeError:
         pass
 
+
+    # --- Botão de idioma (igual ao Windows: auto/pt/en, UI + F10) ---
+    assert hasattr(win, "btn_language"), "botão de idioma ausente no header"
+    assert win._lang_pref() == "pt" and win._lang() == "pt"
+    assert "Idioma" in win.btn_language.text()
+    assert win.tabs.tabText(0) == "Jogar"
+    assert win.btn_play.text() == "Jogar"
+    # Alterna para inglês: UI traduz na hora, combo sincroniza, persiste.
+    win._set_language("en")
+    assert win._lang() == "en"
+    assert "Language" in win.btn_language.text()
+    assert win.tabs.tabText(0) == "Play", win.tabs.tabText(0)
+    assert win.tabs.tabText(1) == "Graphics", win.tabs.tabText(1)
+    assert win.btn_play.text() == "Play", win.btn_play.text()
+    assert win.btn_prepare.text() == "Prepare Shaders", win.btn_prepare.text()
+    assert "Sherex Standard" in win.btn_sherex_standard.text()
+    assert "Install recommended GE-Proton" in win.btn_install_proton.text()
+    assert win.cmb_menu_lang.currentData() == "en", "combo F10 deve sincronizar"
+    prefs_on_disk = json.loads(Path(win.paths["prefs"]).read_text(encoding="utf-8"))
+    assert prefs_on_disk.get("lang") == "en", "idioma deve persistir em linux-prefs.json"
+    # Volta para português pelo combo (sincroniza o botão).
+    _idx_pt = win.cmb_menu_lang.findData("pt")
+    win.cmb_menu_lang.setCurrentIndex(_idx_pt)
+    assert win._lang_pref() == "pt" and win._lang() == "pt"
+    assert win.tabs.tabText(0) == "Jogar"
+    assert win.btn_play.text() == "Jogar"
+    assert "Idioma" in win.btn_language.text()
+    # Automático segue o locale do PC (pt-* -> pt, resto -> en).
+    _old_lang_env = {k: os.environ.get(k) for k in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")}
+    try:
+        for _k in _old_lang_env:
+            os.environ.pop(_k, None)
+        os.environ["LANG"] = "pt_BR.UTF-8"
+        assert resolve_lang("auto") == "pt"
+        os.environ["LANG"] = "en_US.UTF-8"
+        assert resolve_lang("auto") == "en"
+        win._set_language("auto")
+        assert win._lang_pref() == "auto" and win._lang() == "en"
+        assert win.cmb_menu_lang.currentData() == "auto"
+        prefs_on_disk = json.loads(Path(win.paths["prefs"]).read_text(encoding="utf-8"))
+        assert prefs_on_disk.get("lang") == "auto"
+    finally:
+        for _k, _v in _old_lang_env.items():
+            if _v is None:
+                os.environ.pop(_k, None)
+            else:
+                os.environ[_k] = _v
+    win._set_language("pt")
+
     print(
         json.dumps(
             {
                 "smokeTest": "ok",
+                "languageButton": True,
+                "languageTogglePtEnPt": True,
+                "languageAutoLocale": True,
+                "languagePersistedAndComboSynced": True,
                 "sherexStandardButton": True,
                 "profileTogglePersisted": True,
                 "profileAutoSwitchOnControlledSetting": True,

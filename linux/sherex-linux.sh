@@ -24,7 +24,7 @@
 #   ./sherex-linux.sh --no-update              # pula checagem automatica ao iniciar
 #   ./sherex-linux.sh --no-notify              # desliga notificacao desktop
 #   ./sherex-linux.sh --no-tail                # nao imprime tail do log na stdout
-#   ./sherex-linux.sh --lang pt|en             # idioma do menu F10 e notificacoes
+#   ./sherex-linux.sh --lang pt|en|auto        # idioma do menu F10 e notificacoes (auto = locale do PC)
 #
 # Tela cheia: o auxiliar sherex-fullscreen.py pede tela cheia real (EWMH)
 # para evitar bordas do painel do GNOME. Desligar: SHEREX_FULLSCREEN=0.
@@ -734,8 +734,18 @@ main() {
     [[ -f $VODKA ]] || die "vodka.exe nao esta em $HERE (defina SHEREX_ROOT ou use o layout com vodka.exe na raiz do pacote)."
 
     if [[ -z "$LANG_CODE" ]]; then
-        LANG_CODE="${SHEREX_LANG:-$(read_pref lang pt)}"
+        LANG_CODE="${SHEREX_LANG:-$(read_pref lang auto)}"
     fi
+    # Idioma igual ao launcher Windows: auto segue o locale (pt-* -> pt).
+    case "$LANG_CODE" in
+        pt|en) ;;
+        *)
+            case "${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}" in
+                pt*) LANG_CODE="pt" ;;
+                *) LANG_CODE="en" ;;
+            esac
+            ;;
+    esac
     local NOTIFY_ENABLED
     if [[ -n "$NOTIFY_OVERRIDE" ]]; then
         NOTIFY_ENABLED="$NOTIFY_OVERRIDE"
