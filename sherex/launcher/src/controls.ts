@@ -281,8 +281,8 @@ export const launchFields: LaunchFieldMeta[] = [
   },
   {
     key: 'rtOff',
-    label: 'Luzes Sherex',
-    description: 'Liga a iluminação própria do Sherex no lugar do ray tracing: o motor não monta as estruturas de raios (libera de 600 a 960 MB da placa) e a luz indireta, as sombras e os reflexos passam a ser feitos pelo Sherex (a luz traçada na tela, as sombras de contato e os reflexos dos interiores). Enquanto estiver ligada, as opções de ray tracing do F10 ficam no mínimo; ao desligar, o ray tracing e as suas configurações de antes voltam. No jogo: F3 troca o que fica ligado e F7/F9 baixam e sobem a luz dos interiores. Vale na próxima vez que o jogo abrir.',
+    label: 'Luzes Sherex (experimental)',
+    description: 'Experimental. Liga a iluminação própria do Sherex no lugar do ray tracing: o motor não monta as estruturas de raios (libera de 600 a 960 MB da placa) e a luz dos interiores, a névoa, os reflexos e a luz rebatida passam a ser feitos pelo Sherex, com uma memória de luz de 150 MB. No jogo, F10, aba Luzes (depois de Controls): 37 ajustes ao vivo de cada parte da luz, gravados no settings.ini; mande o que ficou melhor. F9 mostra a memória de luz. Enquanto estiver ligada, as opções de ray tracing do F10 ficam no mínimo; ao desligar, o ray tracing e as suas configurações de antes voltam. Vale na próxima vez que o jogo abrir.',
     control: 'toggle',
   },
   {
