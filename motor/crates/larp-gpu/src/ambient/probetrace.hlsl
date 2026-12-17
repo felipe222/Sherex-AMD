@@ -29,7 +29,8 @@ cbuffer Set : register(b0) {
     float room_level; // a luz do cômodo para o raio de interior que não achou nada
     float max_dist;   // até onde o raio anda, em metros
     uint steps;       // passos do raio
-    uint pad0; uint pad1; uint pad2; uint pad3; uint pad4; uint pad5; uint pad6;
+    float knee;       // o joelho do brilho do raio, em múltiplos da referência (2: painel F10)
+    uint pad1; uint pad2; uint pad3; uint pad4; uint pad5; uint pad6;
 };
 
 ByteAddressBuffer table_lists : register(t252, space1);
@@ -147,7 +148,7 @@ void main(uint3 at : SV_DispatchThreadID, uint gi : SV_GroupIndex) {
         // acende a sala inteira (teste 16).
         float ref = asfloat(stats.Load(96u));
         ref = (cam_ok1(ref) && ref > 0.0) ? ref : 1.0;
-        gs_knee = clamp(2.0 * ref, 0.3, 3.0);
+        gs_knee = clamp(knee * ref, 0.3, 3.0 * max(knee, 1.0) / 2.0);
         // A profundidade e a cor guardadas são do quadro anterior (ou deste); mais velhas não servem.
         uint df = stats.Load(DEPTH_FRAME);
         uint rf = stats.Load(252u);

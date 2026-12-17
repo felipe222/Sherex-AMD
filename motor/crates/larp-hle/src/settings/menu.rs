@@ -62,10 +62,12 @@ const EFFECT_ROWS: usize = 2;
 
 const PICTURE_PAGE: usize = 0;
 const HDR_FX_PAGE: usize = 1;
-const UNTESTED_PAGE: usize = 2;
-const CONTROLS_PAGE: usize = 3;
-const PAGE_COUNT: usize = 4;
-const PAGE_NAMES: [&str; PAGE_COUNT] = ["Picture", "HDR & FX", "Untested", "Controls"];
+/// Sherex: os ajustes da Luzes Sherex (`luz_*`, `larp_gpu::ambient`).
+const LIGHT_PAGE: usize = 2;
+const UNTESTED_PAGE: usize = 3;
+const CONTROLS_PAGE: usize = 4;
+const PAGE_COUNT: usize = 5;
+const PAGE_NAMES: [&str; PAGE_COUNT] = ["Picture", "HDR & FX", "Luzes", "Untested", "Controls"];
 
 const AIM_SENS_STEPS: &[f32] = &[
     0.0004, 0.0006, 0.0008, 0.0010, 0.0012, 0.0015, 0.0018, 0.0022, 0.0026, 0.0030, 0.0040, 0.0050,
@@ -176,6 +178,7 @@ fn picture_page(key: &str) -> usize {
         | "aim_vignette" | "dark_edges" | "heat_haze" | "motion_blur" | "motion_blur_limit"
         | "motion_blur_scale" | "scaling_mode" | "taa" | "sync_interval" | "rain_fix"
         | "panel_scale" | "perf_alerts" => HDR_FX_PAGE,
+        key if key.starts_with("luz_") => LIGHT_PAGE,
         _ => PICTURE_PAGE,
     }
 }
@@ -1006,6 +1009,7 @@ fn show(s: &mut State) {
         PICTURE_PAGE => "Display, performance, upscaling, and world density.",
         HDR_FX_PAGE => "HDR, camera, screen effects, and overlay options.",
         UNTESTED_PAGE => "Read by the title; their effect on this host is not known.",
+        LIGHT_PAGE => "Luzes Sherex (luz sem RT): cada passo e ajuste, na hora.",
         _ => unreachable!("Controls has its own panel"),
     };
     rows.push(row(
@@ -1166,7 +1170,9 @@ mod tests {
         };
         let picture = keys(PICTURE_PAGE);
         let fx = keys(HDR_FX_PAGE);
-        let mut actual = [picture.as_slice(), fx.as_slice()].concat();
+        let light = keys(LIGHT_PAGE);
+        assert!(light.iter().all(|key| key.starts_with("luz_")) && light.len() == 22);
+        let mut actual = [picture.as_slice(), fx.as_slice(), light.as_slice()].concat();
         let mut expected = visible(Page::Picture);
         actual.sort_unstable();
         expected.sort_unstable();

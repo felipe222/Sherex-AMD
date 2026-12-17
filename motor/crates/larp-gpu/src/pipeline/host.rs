@@ -947,6 +947,12 @@ impl HostPipeline {
                 tracing::info!(?shaders, "sun-tile guard active: using unpromoted bindings");
             });
         }
+        // Sherex: os passos do jogo que a Luzes Sherex segue leem pelas listas das tabelas (`crate::ambient`).
+        let ours = !lean && crate::ambient::wants_lists(shaders);
+        if ours {
+            tracing::info!(?shaders, "Luzes Sherex: pipeline sem promoção, para o passo de luz nosso depois dele");
+        }
+        let lean = lean || ours;
         Self::build(shaders, g, quad, false, lean)
     }
 

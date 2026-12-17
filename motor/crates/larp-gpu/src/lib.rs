@@ -111,7 +111,7 @@ pub mod resource;
 pub mod root;
 pub mod rootsize;
 mod renderopt;
-mod ambient;
+pub mod ambient;
 mod rt;
 mod rt_inventory;
 mod sampler;

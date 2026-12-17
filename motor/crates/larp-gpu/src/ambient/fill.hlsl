@@ -34,7 +34,8 @@ cbuffer Set : register(b0) {
     float most;      // o teto da luz indireta do interior, em múltiplos do preenchimento
     float room_level; // fração da luz do próprio cômodo (a grade de `radiance.hlsl`) que vira preenchimento
     uint traced;     // 1: os raios das sondas são traçados na tela (`probetrace.hlsl`): a luz indireta é de verdade, sem teto
-    uint pad4; uint pad5;
+    float rough_k;   // o teto do reflexo áspero, em múltiplos da luz difusa do ponto (0: sem teto; painel F10)
+    float ref_speed; // quanto a referência de luz anda por quadro (0,03: ~2 s; painel F10)
 };
 
 ByteAddressBuffer table_lists : register(t252, space1);
@@ -116,7 +117,8 @@ bool soften_rough(RWTexture2D<uint> rough, int2 p, float base_e) {
         return true;
     }
     float e = max(dot(sp, float3(0.2126, 0.7152, 0.0722)), 0.65 * max(sp.r, max(sp.g, sp.b)));
-    float k = 1.5 * base_e + 0.02;
+    if (rough_k <= 0.0) return false;
+    float k = rough_k * base_e + 0.02;
     if (e <= k) return false;
     rough[p] = pack(sp * ((k + k * (1.0 - exp(-(e - k) / k))) / e));
     return true;
@@ -268,7 +270,7 @@ void main(uint3 at : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi : SV_G
         // fora na tela pesa menos.
         float now_ref = got.y >= 64u ? clamp(float(got.x) / (256.0 * float(got.y)), ref_min, ref_max) : -1.0;
         float ref = last_ok ? clamp(last, ref_min, ref_max) : (now_ref > 0.0 ? now_ref : ref_min);
-        if (now_ref > 0.0 && last_ok) ref = lerp(ref, now_ref, 0.03 * saturate(float(got.y) / 2000.0));
+        if (now_ref > 0.0 && last_ok) ref = lerp(ref, now_ref, ref_speed * saturate(float(got.y) / 2000.0));
         gs_ref = ref;
         gs_int = 0u;
         gs_all = 0u;

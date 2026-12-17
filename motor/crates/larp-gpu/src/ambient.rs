@@ -125,7 +125,70 @@ pub(crate) fn on() -> bool {
     }
 }
 
+/// Os ajustes do painel F10 (página "Luzes"), pelo nome da variável que cada um já tinha: o índice é o de
+/// `larp_game::settings` (`Target::SherexLight`). `LARP_AMBIENT_FILL`, `_ROUGH`, `_REF_SPEED`, `_RADIANCE` e
+/// `_TRACE_KNEE` são novos (16/12): antes eram fixos no código ou nos shaders.
+pub const KNOBS: [&str; 22] = [
+    "LARP_AMBIENT_FILL",
+    "LARP_AMBIENT_LEVEL",
+    "LARP_AMBIENT_MOST",
+    "LARP_AMBIENT_AO",
+    "LARP_AMBIENT_RADIUS",
+    "LARP_AMBIENT_ROOM",
+    "LARP_AMBIENT_ROUGH",
+    "LARP_AMBIENT_REF_SPEED",
+    "LARP_AMBIENT_AIR",
+    "LARP_AMBIENT_ALPHA",
+    "LARP_AMBIENT_REFLECT",
+    "LARP_AMBIENT_RADIANCE",
+    "LARP_AMBIENT_TRACE",
+    "LARP_AMBIENT_TRACE_OUT",
+    "LARP_AMBIENT_TRACE_GAIN",
+    "LARP_AMBIENT_TRACE_KNEE",
+    "LARP_AMBIENT_TRACE_DIST",
+    "LARP_AMBIENT_TRACE_STEPS",
+    "LARP_AMBIENT_MIRROR",
+    "LARP_AMBIENT_MIRROR_GLASS",
+    "LARP_AMBIENT_GLASS",
+    "LARP_AMBIENT_DEBUG",
+];
+/// O valor escolhido no painel (bits do f32), ou `u32::MAX`: o da variável de ambiente ou o padrão.
+static PANEL: [AtomicU32; KNOBS.len()] = [const { AtomicU32::new(u32::MAX) }; KNOBS.len()];
+
+/// O painel F10 mudou o ajuste `knob` (`None`: de volta ao padrão). Vale no quadro seguinte.
+pub fn ask(knob: usize, value: Option<f64>) {
+    let Some(slot) = PANEL.get(knob) else {
+        return;
+    };
+    let bits = value.filter(|v| v.is_finite() && *v >= 0.0).map_or(u32::MAX, |v| (v as f32).to_bits());
+    if slot.swap(bits, Relaxed) != bits {
+        tracing::info!(ajuste = KNOBS[knob], valor = ?value, "ambient: painel F10 (Luzes) mudou");
+    }
+    if KNOBS[knob] == "LARP_AMBIENT_LEVEL" {
+        LEVEL.store(bits, Relaxed);
+    }
+}
+
+/// Se a luz própria roda nesta partida (para o painel dizer quando os ajustes não valem).
+pub fn active() -> bool {
+    on()
+}
+
+/// Os passos do jogo depois dos quais os nossos leem as texturas pelas listas das tabelas (preenchimento, névoa, raio do
+/// céu, cor da tela). Na 2.5.28 (VODKA 0.7.6) eles vinham com as vistas promovidas, sem lista, e os nossos não rodavam
+/// nenhuma vez (16/12): com a luz ligada, o pipeline deles é feito sem promoção (`pipeline::host`, o caminho `lean`).
+pub(crate) fn wants_lists(shaders: &[std::sync::Arc<crate::pipeline::Shader>]) -> bool {
+    on() && matches!(shaders, [cs] if cs.stage == "compute"
+        && matches!(cs.ambient, Some(Role::Resolve { .. } | Role::Air | Role::Alpha | Role::RayMiss | Role::Radiance)))
+}
+
 fn number(name: &str, default: f32) -> f32 {
+    if let Some(i) = KNOBS.iter().position(|k| *k == name) {
+        let bits = PANEL[i].load(Relaxed);
+        if bits != u32::MAX {
+            return f32::from_bits(bits);
+        }
+    }
     std::env::var(name)
         .ok()
         .and_then(|v| v.trim().parse::<f32>().ok())
@@ -312,6 +375,14 @@ pub(crate) fn bound(role: Option<Role>, lists: Option<D3D12_GPU_DESCRIPTOR_HANDL
                     None
                 }
             }
+        }
+        (Some(role), None) if on() => {
+            static SAID: AtomicU32 = AtomicU32::new(0);
+            let bit = role_bit(role);
+            if SAID.fetch_or(bit, Relaxed) & bit == 0 {
+                tracing::warn!(?role, "ambient: o passo do jogo veio sem as listas das tabelas; o nosso depois dele não roda");
+            }
+            None
         }
         _ => None,
     };
@@ -621,6 +692,14 @@ pub(crate) fn after(list: &HostList, b: &Bound, shifts: u64) -> bool {
     };
     // `LARP_AMBIENT_DEBUG=1`: o preenchimento verde, a névoa de interior vermelha, o reflexo perdido de interior azul.
     let debug = u32::from(number("LARP_AMBIENT_DEBUG", 0.0) > 0.0);
+    // O passo do interior desligado no painel leva junto o traçado (que usa a profundidade guardada por ele).
+    let fill_on = number("LARP_AMBIENT_FILL", 1.0) > 0.0;
+    if !fill_on && matches!(b.role, Role::Resolve { .. } | Role::ProbeMiss) {
+        return false;
+    }
+    if matches!(b.role, Role::Radiance) && number("LARP_AMBIENT_RADIANCE", 1.0) <= 0.0 {
+        return false;
+    }
     let (root, pso, set, groups) = match b.role {
         Role::Resolve { cb } => (
             &pass.root,
@@ -640,8 +719,8 @@ pub(crate) fn after(list: &HostList, b: &Bound, shifts: u64) -> bool {
                 number("LARP_AMBIENT_MOST", 3.0).max(0.5).to_bits(),
                 room_level().to_bits(),
                 u32::from(traced()),
-                0,
-                0,
+                number("LARP_AMBIENT_ROUGH", 1.5).to_bits(),
+                number("LARP_AMBIENT_REF_SPEED", 0.03).clamp(0.001, 1.0).to_bits(),
             ],
             // Até 3840x2160 em grupos de 8x8: o passo sai dos grupos fora da imagem.
             [3840 / 8, 2160 / 8, 1],
@@ -703,7 +782,7 @@ pub(crate) fn after(list: &HostList, b: &Bound, shifts: u64) -> bool {
                     room.to_bits(),
                     number("LARP_AMBIENT_TRACE_DIST", 8.0).clamp(1.0, 60.0).to_bits(),
                     number("LARP_AMBIENT_TRACE_STEPS", 16.0).clamp(4.0, 32.0) as u32,
-                    0,
+                    number("LARP_AMBIENT_TRACE_KNEE", 2.0).clamp(0.25, 8.0).to_bits(),
                     0,
                     0,
                     0,
@@ -767,7 +846,16 @@ pub(crate) fn after(list: &HostList, b: &Bound, shifts: u64) -> bool {
         counters(list, pass, frame);
     }
     let cb = matches!(b.role, Role::Resolve { cb: true });
-    let bit = match b.role {
+    let bit = role_bit(b.role);
+    if RAN.fetch_or(bit, Relaxed) & bit == 0 {
+        tracing::info!(cb, role = ?b.role, "ambient: primeiro passo nosso gravado depois deste passo do jogo");
+    }
+    true
+}
+
+/// Um bit por papel (para as linhas "primeiro passo" e "veio sem listas", uma vez cada).
+fn role_bit(role: Role) -> u32 {
+    match role {
         Role::Resolve { cb: false } => 1,
         Role::Resolve { cb: true } => 2,
         Role::Air => 4,
@@ -777,11 +865,7 @@ pub(crate) fn after(list: &HostList, b: &Bound, shifts: u64) -> bool {
         Role::Mirror { glass: true, .. } => 64,
         Role::Radiance => 128,
         Role::ProbeMiss => 256,
-    };
-    if RAN.fetch_or(bit, Relaxed) & bit == 0 {
-        tracing::info!(cb, role = ?b.role, "ambient: primeiro passo nosso gravado depois deste passo do jogo");
     }
-    true
 }
 
 #[cfg(test)]
