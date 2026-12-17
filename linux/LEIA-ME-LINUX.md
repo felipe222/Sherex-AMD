@@ -1,0 +1,69 @@
+# Sherex AMD 2.5.28 no Linux (base VODKA 0.7.6)
+
+Launcher gráfico e wrapper independente para executar o **Sherex AMD** no Linux via `umu-run` + **GE-Proton**, sem depender do Heroic Games Launcher (com integração opcional ao Heroic).
+
+## Arquivos incluídos
+
+- `sherex-launcher-linux.sh` — inicializador da GUI que cria/usa um `venv` isolado (Python 3.12 + `PyQt6` via `uv`) em `~/.local/share/sherex-amd/venv`, com fallback automático para o `python3` + `PyQt6` do sistema quando offline.
+- `sherex-launcher-linux.py` — launcher gráfico em PyQt6 (5 abas: **Jogar**, **Gráficos**, **Execução e Controles**, **Ambiente e Manutenção**, **Console**), integrado ao `sherex-plan` e ao `sherex-updater-linux.py`.
+- `sherex-linux.sh` — wrapper CLI independente para preparar prefixo, compilar shaders, diagnosticar ambiente e iniciar o motor via `umu-run` / GE-Proton.
+- `sherex-updater-linux.py` — atualizador nativo em Python (stdlib) com suporte a pacotes acima de 1 GiB (até 2 GiB), validação `SHA256SUMS.txt`, proteção dos arquivos Linux e sincronização de presets/controles/políticas direto do repositório oficial `lyrio4148-code/Sherex-AMD`.
+- `sherex-fullscreen.py` — auxiliar EWMH (`_NET_WM_STATE_FULLSCREEN`) para tela cheia real em XWayland/GNOME/KDE sem bordas de painel.
+- `sherex-heroic-fullscreen.sh` — wrapper opcional para manter a tela cheia EWMH ao iniciar pelo Heroic Games Launcher.
+- `LEIA-ME-LINUX.md` — este guia.
+
+## Requisitos
+
+- **Proton**: GE-Proton 11-16+ ou Proton Experimental (`umu-run` instalado ou via Steam/Heroic).
+- **Ferramentas de sistema**: `jq`, `git`, `curl`, `python3` (3.10+); opcionalmente `PyQt6` no sistema caso queira usar `SHEREX_USE_SYSTEM_PYTHON=1`.
+- **Compilador de shaders**: `d3dcompiler_47.dll` na raiz do pacote (baixado automaticamente pelo `--setup` se ausente).
+- **Planejador (`sherex-plan`)**: binário nativo Linux colocado na raiz do pacote, em `~/.local/share/sherex-amd/bin/sherex-plan`, no `PATH`, ou compilado diretamente a partir de `tools/sherex-plan/` (que reaproveita os módulos Rust de `sherex/launcher/src-tauri/src/`):
+  ```bash
+  cargo build --release --manifest-path tools/sherex-plan/Cargo.toml
+  ```
+
+## Como usar
+
+### 1. Pelo launcher gráfico (recomendado)
+```bash
+./sherex-launcher-linux.sh
+```
+Na primeira execução, selecione a pasta do jogo (onde está `game_scarlett_master.exe`), escolha o GE-Proton na aba **Ambiente e Manutenção** e clique em **Preparar Shaders** ou **Jogar**.
+
+### 2. Pela linha de comando
+```bash
+./sherex-linux.sh --set-game "/caminho/para/o/jogo"
+./sherex-linux.sh --setup          # prepara prefixo Proton + d3dcompiler_47.dll
+./sherex-linux.sh --check          # diagnostica arquivos, Proton, GPU e plano
+./sherex-linux.sh --prepare        # prepara shaders (kind=shaders)
+./sherex-linux.sh                  # inicia o jogo
+./sherex-linux.sh --dry-run        # exibe o plano JSON e variáveis aplicadas
+./sherex-linux.sh --check-update   # verifica atualizações no GitHub
+./sherex-linux.sh --update         # baixa e instala atualização + limpa cache
+```
+
+## Recursos da versão 2.5.28 no Linux
+
+- **Base VODKA 0.7.6 (`sherex-076.marker`)**: usa `shader-replace/` quando presente, limpa variáveis legadas (`LARP_DSTORAGE_WORKERS`, `LARP_SEND_AS_PREPARED*`, `LARP_FSR_VERSION`, `LARP_RT_FAST_TRACE`, `LARP_SUBRENDER_WORKERS` legado em CPUs de 1–12 threads), aplica `LARP_LAZY_PIPELINES=0`, `LARP_SUN_TILE_PACK=0` e `LARP_DRAW_SCALE=40%` em GPUs de 4–8 GB (quando `draw_scale` não foi customizado).
+- **Luzes Sherex (experimental)**: ao ativar `rtOff`, configura `LARP_LIGHTING=own`, `LARP_AMBIENT=1` e `LARP_AMBIENT_LEVEL=2.0`.
+- **Presets Radeon City**: inclui **Cidade · Texturas próximas** e **Cidade · Meta 30 FPS**, além do seletor **Perfil do Launcher** (`Personalizado` / `Padrão Sherex`).
+- **TrueKeys**: quando desativado, restaura automaticamente o loader original na pasta do jogo ao abrir e ao salvar (também disponível manualmente na aba **Ambiente e Manutenção**).
+- **Atualizador e sincronização pela GUI**: o botão **Atualizar agora** baixa pacotes completos (até 2 GiB) ignorando pontes exclusivas do Windows (`*-launcher`), e o botão **Atualizar Launcher Linux** sincroniza presets/controles/regras com o repositório oficial (recompilando `sherex-plan` caso o código-fonte local esteja disponível).
+
+## Personalização opcional do título no Heroic
+
+Por padrão, o botão **Criar jogo no Heroic Games Launcher** usa o título `"Sherex AMD"`. Para usar outro título localmente sem alterar o código:
+- Defina `"heroicTitle"` em `~/.local/share/sherex-amd/linux-prefs.json`, ou
+- Exporte `SHEREX_HEROIC_TITLE="..."` antes de abrir o launcher.
+
+## Dados, saves e logs
+
+- Configuração do launcher: `~/.local/share/sherex-amd/launcher-config.json`
+- Preferências Linux: `~/.local/share/sherex-amd/linux-prefs.json`
+- Saves e `settings.ini`: `~/.local/share/sherex-amd/data/`
+- Cache de shaders: `~/.local/share/sherex-amd/cache/`
+- Logs de execução: `~/.local/share/sherex-amd/logs/sherex-*.log`
+
+## Licença
+
+A GUI utiliza **PyQt6** (GPLv3), utilizando também `PyQt6` instalado dinamicamente no ambiente isolado do usuário em tempo de execução.
