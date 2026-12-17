@@ -58,12 +58,24 @@ struct Bootstrap {
     notice: Option<String>,
 }
 
+/// Sherex: TrueKeys desligado sai da pasta do jogo já, não só ao apertar Jogar. A pasta do jogo é a mesma
+/// para todos os ports: quem desligava e ia jogar outro port ficava com ele (e sem o controle) em todos.
+/// Com o jogo aberto a DLL está presa e nada muda: sai no próximo Jogar ou na próxima abertura.
+fn truekeys_off_now(config: &Config) {
+    if config.launch.true_keys || config.paths.game_dir.as_os_str().is_empty() {
+        return;
+    }
+    let root = process::runtime_dir(&config.paths.larp_exe).unwrap_or_default();
+    let _ = truekeys::sync(&config.paths.game_dir, &root, config::GAME_EXE, false);
+}
+
 #[tauri::command]
 fn bootstrap(state: State<'_, Launcher>) -> Bootstrap {
     let (config, notice) = match Config::load(&state.base) {
         Ok(config) => (config, None),
         Err(error) => (Config::initial(&state.base), Some(format!("{error:#}"))),
     };
+    truekeys_off_now(&config);
     Bootstrap {
         app_version: updater::CURRENT_VERSION.to_owned(),
         app_edition: updater::EDITION.to_owned(),
@@ -109,6 +121,7 @@ fn check_path(key: String, path: PathBuf) -> Reply<()> {
 #[tauri::command]
 fn save_config(state: State<'_, Launcher>, config: Config) -> Reply<()> {
     let _lock = state.settings_io.lock().unwrap();
+    truekeys_off_now(&config);
     reply(config.save(&state.base))
 }
 
