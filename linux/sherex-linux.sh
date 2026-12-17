@@ -169,6 +169,37 @@ read_pref_bool() {
     printf '%s\n' "$default"
 }
 
+# Perfil grafico (Padrão Sherex x Personalizado).
+# Fonte unica: launcher-config.json -> launch.sherexCustom (mesmo campo do
+# launcher Windows). Fallback legado: linux-prefs.json -> sherexProfile,
+# usado so enquanto a GUI ainda nao migrou (sem sherexProfileMigrated=true);
+# instalacao nova, sem prefs, comeca no Padrão Sherex.
+resolve_sherex_profile() {
+    local custom="" migrated="" legacy=""
+    if [[ -f "$CFG" ]] && command -v jq >/dev/null 2>&1; then
+        custom="$(jq -r 'if (.launch | has("sherexCustom")) then (.launch.sherexCustom | tostring) else empty end' "$CFG" 2>/dev/null || true)"
+    fi
+    if [[ "$custom" == "true" ]]; then
+        printf 'custom\n'; return 0
+    fi
+    if [[ -f "$PREFS_FILE" ]] && command -v jq >/dev/null 2>&1; then
+        migrated="$(jq -r 'if has("sherexProfileMigrated") then (.sherexProfileMigrated | tostring) else empty end' "$PREFS_FILE" 2>/dev/null || true)"
+        legacy="$(jq -r '.sherexProfile // empty' "$PREFS_FILE" 2>/dev/null || true)"
+    fi
+    if [[ "$migrated" != "true" ]]; then
+        case "$legacy" in
+            custom)   printf 'custom\n'; return 0 ;;
+            standard) printf 'standard\n'; return 0 ;;
+        esac
+    fi
+    printf 'standard\n'
+}
+
+export_sherex_profile() {
+    SHEREX_PROFILE="$(resolve_sherex_profile)"
+    export SHEREX_PROFILE
+}
+
 # Deixa os discos fora de /home visiveis dentro do container do Steam Runtime.
 expose_path() {
     local p=$1 root
@@ -462,6 +493,7 @@ check_all() {
     local g; g="$(detect_game "$game_arg")" && say "jogo:       $g" || say "jogo:       NAO configurado (use --set-game)"
     if [[ -n "${g:-}" && -f "$CFG" ]]; then
         local gdir; gdir="$(dirname -- "$g")"
+        export_sherex_profile
         local plan_json
         if plan_json="$("$PLAN_BIN" play --config "$CFG" --root "$HERE" --game-dir "$gdir" \
                 --data-dir "$DATA" --cache-dir "$CACHE" --lang "$LANG_CODE" --wine-paths --no-effects 2>&1)"; then
@@ -564,7 +596,7 @@ apply_sherex_2528_overrides() {
     fi
 
     local sherex_profile
-    sherex_profile="$(read_pref sherexProfile "custom")"
+    sherex_profile="$(resolve_sherex_profile)"
     export SHEREX_PROFILE="$sherex_profile"
 
     if [[ "$sherex_profile" == "standard" ]]; then
@@ -737,6 +769,9 @@ main() {
 
     ensure_config "$GAME_DIR"
     sync_data_cache_from_cfg
+    # Antes do sherex-plan: o plano ja nasce no perfil certo (inclusive no
+    # fallback legado, em que o config ainda nao tem sherexCustom=true).
+    export_sherex_profile
 
     if [[ "$DRY" -eq 1 ]]; then
         local kind="play"

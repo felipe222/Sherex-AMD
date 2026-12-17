@@ -75,12 +75,44 @@ PRESET_LABELS = {
 }
 
 PRESET_HINTS = {
+    "maximo": "Placas de topo: RX 6800 XT a 6950 XT, RX 7900, RX 9070 (imagem mais nítida)",
+    "ultra": "Placas de 16 GB (RX 6800, RX 7800 XT)",
+    "alto": "Placas de 10 a 12 GB, RX 7600 XT, RX 9060 XT",
+    "medio": "Placas de 8 GB (testado na RX 6600)",
+    "baixo": "Placas antigas ou de 6 GB",
+    "minimo": "Placas de 4 GB (RX 6500 XT): textura simples, sem engasgar",
     "cidade": (
         "Radeon City (RX 7600 8 GB): cidade em 75%, textura um nível abaixo "
         "com a de perto inteira, sem geração de quadros"
     ),
     "cidade30": "Radeon City: o mesmo com FSR equilibrado, para 30 fps de verdade",
 }
+
+# Sherex AMD: changing any of these switches the graphics profile to "Personalizado"
+# (same rule as the Windows launcher's saveTitleSetting / setLaunchOptionValue).
+RT_KEYS = frozenset({
+    "rt_directional_shadows",
+    "rt_local_shadows",
+    "rt_lod_light_shadows",
+    "rt_dynamic_shadows",
+    "bvh_quality",
+})
+SETTING_PROFILE_KEYS = RT_KEYS | frozenset({
+    "upscaler",
+    "upscaler_mode",
+    "scaling_mode",
+    "frame_generation",
+    "frame_generator",
+})
+LAUNCH_PROFILE_KEYS = frozenset({"resolution", "ultrawide", "useMfgUnlocker", "xemfgNvidia"})
+
+PROFILE_STANDARD_NOTE = (
+    "Aplicado ao iniciar o jogo. A geração de quadros depende da placa e dos runtimes."
+)
+PROFILE_CUSTOM_NOTE = (
+    "O preset grava as opções dele no F10; tudo que você mudar depois no launcher ou no F10 "
+    "fica salvo e nunca mais é sobrescrito."
+)
 
 BUILTIN_EXTRA_PRESETS: dict[str, dict[str, str]] = {
     "cidade": {
@@ -245,6 +277,19 @@ QPushButton#PresetButton:checked {
     border-color: #e05d25;
     color: #ffffff;
     font-weight: bold;
+}
+QPushButton#ProfileButton {
+    padding: 10px 12px;
+    min-height: 78px;
+    text-align: center;
+}
+QPushButton#ProfileButton:hover {
+    background-color: #362b27;
+    border-color: #e05d25;
+}
+QPushButton#ProfileButton:checked {
+    background-color: #3f2217;
+    border-color: #e05d25;
 }
 QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit, QTableWidget {
     background-color: #100d0c;
@@ -923,6 +968,8 @@ class SherexLauncherWindow(QMainWindow):
 
     def _load_prefs(self) -> dict[str, Any]:
         p = self.paths["prefs"]
+        self._prefs_file_existed = p.is_file()
+        self._prefs_had_profile_key = False
         defaults = {
             "protonPath": "",
             "fullscreen": True,
@@ -933,13 +980,15 @@ class SherexLauncherWindow(QMainWindow):
             "shadersRequired": False,
             "shadersRequiredVersion": "",
             "lastInstalledVersion": "",
-            "sherexProfile": "custom",
+            "sherexProfile": "standard",
+            "sherexProfileMigrated": False,
             "heroicTitle": "",
         }
         if p.is_file():
             try:
                 data = json.loads(p.read_text(encoding="utf-8"))
                 if isinstance(data, dict):
+                    self._prefs_had_profile_key = "sherexProfile" in data
                     defaults.update(data)
             except Exception:
                 pass
@@ -1049,6 +1098,132 @@ class SherexLauncherWindow(QMainWindow):
     def _game_dir(self) -> Path:
         g = self.bootstrap.get("config", {}).get("paths", {}).get("gameDir", "")
         return Path(g) if g else self.paths["root"].parent
+
+    # ------------------------------------------------------------------
+    # Graphics profile (Padrão Sherex / Personalizado)
+    # ------------------------------------------------------------------
+
+    def _profile_is_custom(self) -> bool:
+        launch = self.bootstrap.get("config", {}).get("launch", {})
+        return bool(launch.get("sherexCustom", False))
+
+    def _persist_sherex_custom(self, custom: bool) -> None:
+        res = self._run_plan_sync([
+            "config",
+            "--config",
+            str(self.paths["cfg"]),
+            "--set",
+            f"launch.sherexCustom={'true' if custom else 'false'}",
+        ])
+        self.bootstrap["config"] = res.get("config", self.bootstrap.get("config", {}))
+        self.prefs["sherexProfile"] = "custom" if custom else "standard"
+        self.prefs["sherexProfileMigrated"] = True
+        self._save_prefs()
+
+    def _migrate_sherex_profile(self) -> None:
+        updated = False
+        if not bool(self.prefs.get("sherexProfileMigrated", False)):
+            custom = self._profile_is_custom()
+            if self._prefs_file_existed:
+                legacy = str(self.prefs.get("sherexProfile", "custom") or "").strip().lower()
+                if legacy == "standard":
+                    custom = False
+                elif legacy == "custom" or not self._prefs_had_profile_key:
+                    custom = True
+            if custom != self._profile_is_custom():
+                self._persist_sherex_custom(custom)
+                self._log_console(
+                    "Sherex UI: perfil gráfico migrado das preferências antigas para "
+                    f"{'Personalizado' if custom else 'Padrão Sherex'} "
+                    f"(launch.sherexCustom={str(custom).lower()})."
+                )
+            updated = True
+        desired_pref = "custom" if self._profile_is_custom() else "standard"
+        if (
+            self.prefs.get("sherexProfile") != desired_pref
+            or not bool(self.prefs.get("sherexProfileMigrated", False))
+        ):
+            self.prefs["sherexProfile"] = desired_pref
+            self.prefs["sherexProfileMigrated"] = True
+            updated = True
+        if updated and not self.smoke_test:
+            self._save_prefs()
+
+    def _ensure_custom_profile_for_keys(self, keys) -> bool:
+        """Troca para Personalizado ao mudar um ajuste controlado pelo perfil.
+
+        Mesma regra do launcher Windows (saveTitleSetting/setLaunchOptionValue):
+        upscaler/modo, scaling, frame generation/gerador e chaves de RT nos
+        settings; resolução, ultrawide, useMfgUnlocker e xemfgNvidia no launch.
+        Luzes Sherex (rtOff) NÃO troca o perfil: é escolha livre nos dois.
+        Quem chama passa só as chaves cujo valor realmente mudou.
+        """
+        if self._profile_is_custom():
+            return False
+        if not any(str(k) in SETTING_PROFILE_KEYS or str(k) in LAUNCH_PROFILE_KEYS for k in keys):
+            return False
+        self._persist_sherex_custom(True)
+        self._log_console(
+            "Sherex UI: perfil alterado para Personalizado (ajuste salvo fora do Padrão Sherex)."
+        )
+        return True
+
+    def _changed_setting_keys(self, changes: dict[str, str]) -> list[str]:
+        cur = self.bootstrap.get("settings", {})
+        return [
+            str(k)
+            for k, v in changes.items()
+            if str(cur.get(k, "default")) != str(v)
+        ]
+
+    def _refresh_profile_ui(self) -> None:
+        if not hasattr(self, "btn_sherex_standard"):
+            return
+        custom = self._profile_is_custom()
+        for btn, checked in (
+            (self.btn_sherex_standard, not custom),
+            (self.btn_sherex_custom, custom),
+        ):
+            btn.blockSignals(True)
+            btn.setChecked(checked)
+            btn.blockSignals(False)
+        self.lbl_profile_note.setText(PROFILE_CUSTOM_NOTE if custom else PROFILE_STANDARD_NOTE)
+        self.lbl_profile_note.setVisible(True)
+        for label_widget, field_widget in self.quick_custom_rows:
+            label_widget.setVisible(custom)
+            field_widget.setVisible(custom)
+        self.lbl_quick_fg_hint.setVisible(custom)
+        self.preset_box.setVisible(custom)
+        self.lbl_preset_now.setVisible(custom)
+
+    def _set_sherex_custom(self, custom: bool, reason: str = "") -> bool:
+        if self._profile_is_custom() == custom:
+            self._refresh_profile_ui()
+            return False
+        try:
+            self._persist_sherex_custom(custom)
+        except Exception:
+            self._refresh_profile_ui()
+            raise
+        self._populate_quick_graphics()
+        self._refresh_xess_ui()
+        self._refresh_preset_ui()
+        label = "Personalizado" if custom else "Padrão Sherex"
+        self.lbl_status_pill.setText(f"Perfil: {label}")
+        self._log_console(
+            f"Perfil gráfico alterado para {label} (launch.sherexCustom={str(custom).lower()})."
+        )
+        self._maybe_auto_sync_heroic(reason or "perfil gráfico")
+        return True
+
+    def _on_profile_button_clicked(self, custom: bool) -> None:
+        if self._syncing_ui:
+            self._refresh_profile_ui()
+            return
+        try:
+            self._set_sherex_custom(custom, reason="perfil gráfico")
+        except Exception as exc:
+            QMessageBox.critical(self, "Erro ao salvar perfil", str(exc))
 
     # ------------------------------------------------------------------
     # UI Construction
@@ -1215,34 +1390,69 @@ class SherexLauncherWindow(QMainWindow):
         actions_lay.addWidget(self.lbl_play_hint)
         layout.addWidget(actions_box)
 
+        # Graphics profile card (mirrors Windows launcher's "Padrão Sherex" / "Personalizado" buttons)
+        profile_box = QGroupBox("Perfil gráfico")
+        profile_lay = QVBoxLayout(profile_box)
+        self.btn_sherex_standard = QPushButton(
+            "Padrão Sherex\n1920 × 1080 · RT baixo\nFSR Qualidade · XeSS FG 2×"
+        )
+        self.btn_sherex_standard.setObjectName("ProfileButton")
+        self.btn_sherex_standard.setCheckable(True)
+        self.btn_sherex_standard.setToolTip(
+            "Perfil padrão do Sherex: 1920x1080, sem ultrawide/MFG, FSR Qualidade + XeSS FG 2×. "
+            "Luzes Sherex continua livre como escolha sua nos dois perfis."
+        )
+        self.btn_sherex_standard.clicked.connect(lambda: self._on_profile_button_clicked(False))
+
+        self.btn_sherex_custom = QPushButton(
+            "Personalizado\nUse seus ajustes salvos ou escolha um nível de qualidade."
+        )
+        self.btn_sherex_custom.setObjectName("ProfileButton")
+        self.btn_sherex_custom.setCheckable(True)
+        self.btn_sherex_custom.setToolTip(
+            "Usa seus ajustes salvos e libera resolução, upscaler, frame generation e presets."
+        )
+        self.btn_sherex_custom.clicked.connect(lambda: self._on_profile_button_clicked(True))
+        profiles_row = QHBoxLayout()
+        profiles_row.addWidget(self.btn_sherex_standard, 1)
+        profiles_row.addWidget(self.btn_sherex_custom, 1)
+        profile_lay.addLayout(profiles_row)
+
+        self.lbl_profile_note = QLabel(PROFILE_STANDARD_NOTE)
+        self.lbl_profile_note.setStyleSheet("color: #b7a8a0;")
+        self.lbl_profile_note.setWordWrap(True)
+        profile_lay.addWidget(self.lbl_profile_note)
+        layout.addWidget(profile_box)
+
         # Quick Graphics card (mirrors Windows launcher's Quick Graphics panel)
         quick_box = QGroupBox("Gráficos rápidos (salva imediatamente)")
         quick_form = QFormLayout(quick_box)
         quick_form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
 
-        row_console_input = QHBoxLayout()
         self.cmb_quick_console = QComboBox()
         self.cmb_quick_console.addItem("Xbox Series S", "series-s")
         self.cmb_quick_console.addItem("Xbox Series X", "series-x")
         self.cmb_quick_console.currentIndexChanged.connect(self._on_quick_launch_changed)
+        self.cmb_quick_console.setToolTip("Qual Xbox o jogo simula. Series S exige menos da GPU.")
+        quick_form.addRow("Perfil de console:", self.cmb_quick_console)
 
         self.cmb_quick_input = QComboBox()
         self.cmb_quick_input.addItem("Controle (Xbox / PS)", False)
         self.cmb_quick_input.addItem("Mouse e teclado", True)
         self.cmb_quick_input.currentIndexChanged.connect(self._on_quick_launch_changed)
+        quick_form.addRow("Jogabilidade:", self.cmb_quick_input)
 
         self.cmb_quick_res = QComboBox()
         self.cmb_quick_res.addItem("Padrão (monitor/jogo)", "default")
         self.cmb_quick_res.currentIndexChanged.connect(self._on_quick_launch_changed)
+        self.lbl_quick_res = QLabel("Resolução:")
+        self.lbl_quick_res.setToolTip("Tamanho da janela do jogo.")
+        self.cmb_quick_res.setToolTip("Tamanho da janela do jogo.")
+        quick_form.addRow(self.lbl_quick_res, self.cmb_quick_res)
 
-        row_console_input.addWidget(self.cmb_quick_console, 1)
-        row_console_input.addWidget(QLabel("Jogabilidade:"))
-        row_console_input.addWidget(self.cmb_quick_input, 1)
-        row_console_input.addWidget(QLabel("Resolução:"))
-        row_console_input.addWidget(self.cmb_quick_res, 1)
-        quick_form.addRow("Perfil de console:", row_console_input)
-
-        row_upscaler = QHBoxLayout()
+        self.quick_upscaler_widget = QWidget()
+        row_upscaler = QHBoxLayout(self.quick_upscaler_widget)
+        row_upscaler.setContentsMargins(0, 0, 0, 0)
         self.cmb_quick_upscaler = QComboBox()
         self.cmb_quick_upscaler_mode = QComboBox()
         self.cmb_quick_upscaler.currentIndexChanged.connect(lambda: self._on_quick_setting_changed("upscaler"))
@@ -1250,26 +1460,39 @@ class SherexLauncherWindow(QMainWindow):
         row_upscaler.addWidget(self.cmb_quick_upscaler, 1)
         row_upscaler.addWidget(QLabel("Modo:"))
         row_upscaler.addWidget(self.cmb_quick_upscaler_mode, 1)
-        quick_form.addRow("Upscaler:", row_upscaler)
+        self.lbl_quick_upscaler = QLabel("Upscaler:")
+        self.lbl_quick_upscaler.setToolTip("Desenha em resolução menor e amplia a imagem.")
+        quick_form.addRow(self.lbl_quick_upscaler, self.quick_upscaler_widget)
 
-        row_fg = QHBoxLayout()
+        self.quick_fg_widget = QWidget()
+        row_fg = QHBoxLayout(self.quick_fg_widget)
+        row_fg.setContentsMargins(0, 0, 0, 0)
         self.cmb_quick_fg = QComboBox()
         self.cmb_quick_fg_gen = QComboBox()
-        self.cmb_quick_fps = QComboBox()
         self.cmb_quick_fg.currentIndexChanged.connect(lambda: self._on_quick_setting_changed("frame_generation"))
         self.cmb_quick_fg_gen.currentIndexChanged.connect(lambda: self._on_quick_setting_changed("frame_generator"))
-        self.cmb_quick_fps.currentIndexChanged.connect(lambda: self._on_quick_setting_changed("frame_rate"))
         row_fg.addWidget(self.cmb_quick_fg, 1)
         row_fg.addWidget(QLabel("Gerador:"))
         row_fg.addWidget(self.cmb_quick_fg_gen, 1)
-        row_fg.addWidget(QLabel("Limite de FPS:"))
-        row_fg.addWidget(self.cmb_quick_fps, 1)
-        quick_form.addRow("Frame Generation:", row_fg)
+        self.lbl_quick_fg_row = QLabel("Frame Generation:")
+        self.lbl_quick_fg_row.setToolTip("Insere quadros gerados entre os quadros renderizados.")
+        quick_form.addRow(self.lbl_quick_fg_row, self.quick_fg_widget)
+
+        self.cmb_quick_fps = QComboBox()
+        self.cmb_quick_fps.currentIndexChanged.connect(lambda: self._on_quick_setting_changed("frame_rate"))
+        self.lbl_quick_fps = QLabel("Limite de FPS:")
+        self.lbl_quick_fps.setToolTip("Taxa de quadros máxima do jogo.")
+        quick_form.addRow(self.lbl_quick_fps, self.cmb_quick_fps)
 
         self.lbl_quick_fg_hint = QLabel("")
         self.lbl_quick_fg_hint.setStyleSheet("color: #b7a8a0;")
         self.lbl_quick_fg_hint.setWordWrap(True)
         quick_form.addRow("", self.lbl_quick_fg_hint)
+        self.quick_custom_rows: list[tuple[QWidget, QWidget]] = [
+            (self.lbl_quick_res, self.cmb_quick_res),
+            (self.lbl_quick_upscaler, self.quick_upscaler_widget),
+            (self.lbl_quick_fg_row, self.quick_fg_widget),
+        ]
         layout.addWidget(quick_box)
 
         # Shader preparation progress card (visible during/after --prepare)
@@ -1299,25 +1522,30 @@ class SherexLauncherWindow(QMainWindow):
         shader_lay.addLayout(shader_bottom)
         layout.addWidget(self.shader_panel)
 
-        # Graphics Presets
-        preset_box = QGroupBox("Preset gráfico rápido (settings.ini)")
-        preset_lay = QVBoxLayout(preset_box)
+        # Graphics Presets (visible in Personalizado mode, like on Windows)
+        self.preset_box = QGroupBox("Presets gráficos (settings.ini)")
+        preset_lay = QVBoxLayout(self.preset_box)
         self.lbl_preset_rec = QLabel("Recomendado para este PC: ...")
         self.lbl_preset_rec.setWordWrap(True)
         preset_lay.addWidget(self.lbl_preset_rec)
         preset_grid = QGridLayout()
         tiers_order = ("maximo", "ultra", "alto", "medio", "baixo", "minimo", "cidade", "cidade30")
         for idx, tier in enumerate(tiers_order):
-            btn = QPushButton(PRESET_LABELS[tier])
+            btn = QPushButton(f"{PRESET_LABELS[tier]}\n{PRESET_HINTS.get(tier, '')}".strip())
             btn.setObjectName("PresetButton")
             btn.setCheckable(True)
+            btn.setMinimumHeight(64)
             if tier in PRESET_HINTS:
                 btn.setToolTip(PRESET_HINTS[tier])
             btn.clicked.connect(lambda _=False, t=tier: self._apply_preset(t))
             self.preset_buttons[tier] = btn
             preset_grid.addWidget(btn, idx // 4, idx % 4)
         preset_lay.addLayout(preset_grid)
-        layout.addWidget(preset_box)
+        self.lbl_preset_now = QLabel(PROFILE_CUSTOM_NOTE)
+        self.lbl_preset_now.setStyleSheet("color: #b7a8a0;")
+        self.lbl_preset_now.setWordWrap(True)
+        preset_lay.addWidget(self.lbl_preset_now)
+        layout.addWidget(self.preset_box)
 
         # Updates
         upd_box = QGroupBox("Atualizações (repositório oficial lyrio4148-code/Sherex-AMD)")
@@ -1453,15 +1681,6 @@ class SherexLauncherWindow(QMainWindow):
         # Execution options
         exec_box = QGroupBox("Execução no Linux")
         self.exec_form = QFormLayout(exec_box)
-        self.cmb_sherex_profile = QComboBox()
-        self.cmb_sherex_profile.addItem("Personalizado (suas escolhas)", "custom")
-        self.cmb_sherex_profile.addItem("Padrão Sherex (1080p, FSR Qualidade + XeSS 2×)", "standard")
-        self.cmb_sherex_profile.setToolTip(
-            "No Padrão Sherex, o jogo abre em 1920x1080 com FSR Qualidade + XeSS 2×. "
-            "Luzes Sherex continua livre como escolha sua nos dois perfis."
-        )
-        self.cmb_sherex_profile.currentIndexChanged.connect(self._on_sherex_profile_changed)
-        self.exec_form.addRow("Perfil do Launcher:", self.cmb_sherex_profile)
         self._add_launch_select("console", "Console:", [("series-s", "Xbox Series S"), ("series-x", "Xbox Series X")])
         self._add_launch_select("resolution", "Resolução (launch):", [("default", "Padrão")])
         self._add_launch_check("skipIntro", "Pular introdução (-skipToIIS)")
@@ -1923,6 +2142,11 @@ class SherexLauncherWindow(QMainWindow):
                 QMessageBox.critical(self, "Erro de inicialização", str(exc))
             return
 
+        try:
+            self._migrate_sherex_profile()
+        except Exception as exc:
+            self._log_console(f"Aviso ao migrar perfil gráfico: {exc}")
+
         seeded_xess = False
         cur_settings = self.bootstrap.get("settings", {})
         if (
@@ -2022,8 +2246,8 @@ class SherexLauncherWindow(QMainWindow):
             # Hardware
             hw = b.get("hardware", {})
             self.lbl_hw_gpu.setText(str(hw.get("gpu") or "Não detectada"))
-            self.lbl_hw_vram.setText(format_bytes(int(hw.get("vramBytes", 0))))
-            self.lbl_hw_ram.setText(format_bytes(int(hw.get("ramBytes", 0))))
+            self.lbl_hw_vram.setText(format_bytes(int(hw.get("vramBytes") or 0)))
+            self.lbl_hw_ram.setText(format_bytes(int(hw.get("ramBytes") or 0)))
             self.lbl_hw_cores.setText(str(hw.get("logicalCores", "?")))
             self.lbl_hw_os.setText(str(hw.get("os", "Linux")))
 
@@ -2096,9 +2320,6 @@ class SherexLauncherWindow(QMainWindow):
             self._populate_protons()
             self.chk_fullscreen.setChecked(bool(self.prefs.get("fullscreen", True)))
             self.chk_auto_sync_heroic.setChecked(bool(self.prefs.get("autoSyncHeroic", True)))
-            prof_idx = self.cmb_sherex_profile.findData(str(self.prefs.get("sherexProfile", "custom")))
-            if prof_idx >= 0:
-                self.cmb_sherex_profile.setCurrentIndex(prof_idx)
             synced_controls = self.launcher_sync.get("controls", {})
             if isinstance(synced_controls, dict):
                 rt_meta = synced_controls.get("rtOff")
@@ -2495,19 +2716,21 @@ class SherexLauncherWindow(QMainWindow):
                 )
             elif not fg_off and gen == "xess":
                 hint = (
-                    "Intel XeSS gera 2× (LARP_XESS_FG=2) em GPUs AMD/NVIDIA usando xess/libxess_fg.dll."
+                    "O XeSS gera 2× em NVIDIA/AMD (3×/4× nas Intel Arc); "
+                    "no Linux usa xess/libxess_fg.dll (LARP_XESS_FG=2)."
                 )
             elif not fg_off and gen == "fsr":
                 hint = (
-                    "FSR da AMD: 2× em qualquer placa; 3×/4× usa quadros gerados pelo Sherex (experimental)."
+                    "FSR da AMD: 2× em qualquer placa; 3×/4× com quadros do Sherex (experimental)."
                 )
             elif fg_off:
                 hint = "Ative Frame Generation para escolher o gerador (Intel XeSS 2× recomendado na AMD)."
             else:
-                hint = "Upscaler e Frame Generation aplicados em settings.ini."
+                hint = "Insere quadros gerados entre os quadros renderizados."
             self.lbl_quick_fg_hint.setText(hint)
         finally:
             self._syncing_ui = prev
+        self._refresh_profile_ui()
 
     def _apply_upscaling_dimming(self) -> None:
         up_cmb = self.setting_widgets.get("upscaler")
@@ -2701,6 +2924,9 @@ class SherexLauncherWindow(QMainWindow):
             env.pop("PROTONPATH", None)
         env["SHEREX_BASE"] = str(self.paths["base"])
         env["SHEREX_CONFIG"] = str(self.paths["cfg"])
+        env["SHEREX_LINUX_PREFS"] = str(self.paths["prefs"])
+        # Perfil atual; o wrapper confirma no config (fonte única) ao iniciar.
+        env["SHEREX_PROFILE"] = "custom" if self._profile_is_custom() else "standard"
         env["SHEREX_PLAN_BIN"] = str(self.paths["plan_bin"])
         env["SHEREX_FULLSCREEN"] = "1" if self.chk_fullscreen.isChecked() else "0"
         env["SHEREX_UPDATE_NOTIFY"] = "1" if self._notify_enabled() else "0"
@@ -3076,8 +3302,13 @@ class SherexLauncherWindow(QMainWindow):
         console = str(self.cmb_quick_console.currentData() or "series-s")
         km = "true" if bool(self.cmb_quick_input.currentData()) else "false"
         resolution = str(self.cmb_quick_res.currentData() or "default")
+        old_resolution = str(
+            self.bootstrap.get("config", {}).get("launch", {}).get("resolution", "default")
+        )
+        # Resolução é controlada pelo perfil: mudar fora do padrão vira Personalizado.
+        flip_custom = resolution != old_resolution and not self._profile_is_custom()
         try:
-            res = self._run_plan_sync([
+            args = [
                 "config",
                 "--config",
                 str(self.paths["cfg"]),
@@ -3087,9 +3318,21 @@ class SherexLauncherWindow(QMainWindow):
                 f"launch.keyboardMouse={km}",
                 "--set",
                 f"launch.resolution={resolution}",
-            ])
+            ]
+            if flip_custom:
+                args.extend(["--set", "launch.sherexCustom=true"])
+            res = self._run_plan_sync(args)
             self.bootstrap["config"] = res.get("config", self.bootstrap.get("config", {}))
+            if flip_custom:
+                self.prefs["sherexProfile"] = "custom"
+                self.prefs["sherexProfileMigrated"] = True
+                self._save_prefs()
+                self._log_console(
+                    "Sherex UI: perfil alterado para Personalizado (resolução alterada)."
+                )
             self._sync_launch_widgets_from_config()
+            self._populate_quick_graphics()
+            self._refresh_preset_ui()
             self.lbl_status_pill.setText("Configuração rápida salva")
             self._log_console(f"Gráficos rápidos salvos (console={console}, mnk={km}, res={resolution}).")
             self._maybe_auto_sync_heroic("gráficos rápidos")
@@ -3146,9 +3389,12 @@ class SherexLauncherWindow(QMainWindow):
         self.lbl_preset_rec.setText(
             f"Preset ativo: {active_label} · Recomendado para esta GPU: {rec_label} ★"
         )
+        self.lbl_preset_now.setText(PROFILE_CUSTOM_NOTE)
         for tier, btn in self.preset_buttons.items():
             label = PRESET_LABELS[tier]
-            btn.setText(f"{label} ★" if tier == rec else label)
+            title = f"{label} ★" if tier == rec else label
+            hint = PRESET_HINTS.get(tier, "")
+            btn.setText(f"{title}\n{hint}".strip())
             btn.blockSignals(True)
             btn.setChecked(tier == active)
             btn.blockSignals(False)
@@ -3167,6 +3413,10 @@ class SherexLauncherWindow(QMainWindow):
         )
 
     def _save_setting_changes(self, changes: dict[str, str], pill: str, rebuild_form: bool = True) -> None:
+        # Ajuste controlado pelo perfil (upscaler/FG/RT...) fora do padrão
+        # troca para Personalizado, como no Windows. Só conta valor que mudou,
+        # para salvar a aba inteira sem mexer nesses itens não trocar o perfil.
+        self._ensure_custom_profile_for_keys(self._changed_setting_keys(changes))
         res = self._run_plan_sync(
             [
                 "settings",
@@ -3274,8 +3524,14 @@ class SherexLauncherWindow(QMainWindow):
         enabled = self.chk_gfx_xemfg.isChecked()
         self.cmb_gfx_xemfg_frames.setEnabled(enabled)
         frames = int(self.cmb_gfx_xemfg_frames.currentData() or 3)
+        old_launch = self.bootstrap.get("config", {}).get("launch", {})
+        # useMfgUnlocker é controlado pelo perfil (regra do Windows).
+        flip_custom = (
+            bool(old_launch.get("useMfgUnlocker", False)) != enabled
+            and not self._profile_is_custom()
+        )
         try:
-            res = self._run_plan_sync([
+            args = [
                 "config",
                 "--config",
                 str(self.paths["cfg"]),
@@ -3283,10 +3539,21 @@ class SherexLauncherWindow(QMainWindow):
                 f"launch.useMfgUnlocker={'true' if enabled else 'false'}",
                 "--set",
                 f"launch.xemfgFrames={frames}",
-            ])
+            ]
+            if flip_custom:
+                args.extend(["--set", "launch.sherexCustom=true"])
+            res = self._run_plan_sync(args)
             self.bootstrap["config"] = res.get("config", self.bootstrap.get("config", {}))
+            if flip_custom:
+                self.prefs["sherexProfile"] = "custom"
+                self.prefs["sherexProfileMigrated"] = True
+                self._save_prefs()
+                self._log_console(
+                    "Sherex UI: perfil alterado para Personalizado (XeMFG/MFG Unlocker alterado)."
+                )
             self._sync_launch_widgets_from_config()
             self._populate_quick_graphics()
+            self._refresh_preset_ui()
             self._refresh_xess_ui()
             self.lbl_status_pill.setText("XeMFG atualizado")
             self._log_console(f"XeMFG salvo: useMfgUnlocker={enabled}, xemfgFrames={frames}x.")
@@ -3296,6 +3563,8 @@ class SherexLauncherWindow(QMainWindow):
 
     def _apply_preset(self, tier: str) -> None:
         try:
+            # Presets só existem no Personalizado (como no Windows).
+            self._ensure_custom_profile_for_keys(["upscaler"])
             synced_presets = self.launcher_sync.get("presets", {})
             if isinstance(synced_presets, dict) and tier in synced_presets and isinstance(synced_presets[tier], list):
                 payload = {str(p[0]): str(p[1]) for p in synced_presets[tier] if isinstance(p, (list, tuple)) and len(p) >= 2}
@@ -3339,6 +3608,9 @@ class SherexLauncherWindow(QMainWindow):
     def _save_graphics_settings(self) -> None:
         payload = {key: cmb.currentData() for key, cmb in self.setting_widgets.items()}
         try:
+            self._ensure_custom_profile_for_keys(
+                self._changed_setting_keys({str(k): str(v) for k, v in payload.items()})
+            )
             res = self._run_plan_sync(
                 [
                     "settings",
@@ -3355,6 +3627,7 @@ class SherexLauncherWindow(QMainWindow):
             self._rebuild_graphics_form()
             self._populate_quick_graphics()
             self._refresh_xess_ui()
+            self._refresh_preset_ui()
             self.lbl_status_pill.setText("Gráficos salvos")
             self._log_console(f"settings.ini salvo em {res.get('path')}.")
             self._maybe_auto_sync_heroic("gráficos")
@@ -3406,6 +3679,14 @@ class SherexLauncherWindow(QMainWindow):
             cfg = self._collect_launch_config()
             new_lang = str(self.cmb_menu_lang.currentData() or "pt")
             old_launch = self.bootstrap.get("config", {}).get("launch", {})
+            # Resolução/ultrawide/MFG fora do padrão viram Personalizado (Windows).
+            flip_custom = False
+            if not bool(old_launch.get("sherexCustom", False)) and any(
+                cfg.get("launch", {}).get(k) != old_launch.get(k)
+                for k in LAUNCH_PROFILE_KEYS
+            ):
+                cfg["launch"]["sherexCustom"] = True
+                flip_custom = True
             if cfg.get("launch") == old_launch and new_lang == self._lang():
                 return
             res = self._run_plan_sync(
@@ -3414,9 +3695,16 @@ class SherexLauncherWindow(QMainWindow):
             )
             self.bootstrap["config"] = res.get("config", cfg)
             self.prefs["lang"] = new_lang
+            if flip_custom:
+                self.prefs["sherexProfile"] = "custom"
+                self.prefs["sherexProfileMigrated"] = True
+                self._log_console(
+                    "Sherex UI: perfil alterado para Personalizado (opção de execução alterada)."
+                )
             self._save_prefs()
             self._sync_gfx_xemfg_from_config()
             self._populate_quick_graphics()
+            self._refresh_preset_ui()
             self._refresh_xess_ui()
             self._refresh_storage_ui()
             self._refresh_waterfix_ui()
@@ -3749,18 +4037,6 @@ class SherexLauncherWindow(QMainWindow):
                 QMessageBox.warning(self, "Atualização", str(exc))
 
         self._run_bg(self._updater_cmd(*args), done, on_line=on_progress_line)
-
-    def _on_sherex_profile_changed(self) -> None:
-        if self._syncing_ui or self.smoke_test:
-            return
-        prof = str(self.cmb_sherex_profile.currentData() or "custom")
-        if prof == self.prefs.get("sherexProfile", "custom"):
-            return
-        self.prefs["sherexProfile"] = prof
-        self._save_prefs()
-        self.lbl_status_pill.setText(f"Perfil: {prof}")
-        self._log_console(f"Perfil do Launcher alterado para '{prof}'.")
-        self._maybe_auto_sync_heroic("perfil do launcher")
 
     def _on_remove_truekeys_clicked(self) -> None:
         try:
@@ -4366,10 +4642,101 @@ def run_smoke_test(win: SherexLauncherWindow) -> int:
         assert win.launch_widgets["waterFix"][1].isEnabled(), "waterFix deve ficar habilitado com vramSaver desligado"
         assert win.lbl_waterfix_hint.isHidden(), "lbl_waterfix_hint deve ficar oculto com vramSaver desligado"
 
+    # --- Perfil gráfico: botão Padrão Sherex / Personalizado (paridade Windows) ---
+    # Instalação nova (base temporária, sem prefs antigas) começa no padrão.
+    assert not win._profile_is_custom(), "instalação nova deveria começar no Padrão Sherex"
+    assert win.btn_sherex_standard.isChecked(), "botão Padrão Sherex deveria estar ativo"
+    assert not win.btn_sherex_custom.isChecked(), "botão Personalizado não deveria estar ativo"
+    assert "Padrão Sherex" in win.btn_sherex_standard.text()
+    assert "1920" in win.btn_sherex_standard.text() and "RT baixo" in win.btn_sherex_standard.text()
+    assert win.preset_box.isHidden(), "presets devem ficar ocultos no Padrão Sherex"
+    for lbl_w, fld_w in win.quick_custom_rows:
+        assert lbl_w.isHidden() and fld_w.isHidden(), "resolução/upscaler/FG ocultos no padrão"
+    assert win.lbl_profile_note.text() == PROFILE_STANDARD_NOTE
+    assert not hasattr(win, "cmb_sherex_profile"), "combo antigo de perfil deve ter saído"
+
+    # Alternar para Personalizado libera presets e linhas controladas e persiste.
+    assert win._set_sherex_custom(True, reason="smoke") is True
+    assert win._profile_is_custom() and win.btn_sherex_custom.isChecked()
+    assert not win.preset_box.isHidden(), "presets devem aparecer no Personalizado"
+    for lbl_w, fld_w in win.quick_custom_rows:
+        assert not lbl_w.isHidden() and not fld_w.isHidden(), "linhas liberadas no Personalizado"
+    assert win.lbl_profile_note.text() == PROFILE_CUSTOM_NOTE
+    assert win.lbl_preset_now.text() == PROFILE_CUSTOM_NOTE
+    cfg_on_disk = json.loads(Path(win.paths["cfg"]).read_text(encoding="utf-8"))
+    assert cfg_on_disk["launch"]["sherexCustom"] is True, "sherexCustom=true deve ir ao config"
+    assert win.prefs.get("sherexProfile") == "custom"
+    assert win._set_sherex_custom(True, reason="smoke") is False, "repetir o mesmo perfil é no-op"
+
+    # Voltar ao padrão oculta de novo e persiste false.
+    assert win._set_sherex_custom(False, reason="smoke") is True
+    assert not win._profile_is_custom() and win.btn_sherex_standard.isChecked()
+    assert win.preset_box.isHidden()
+    cfg_on_disk = json.loads(Path(win.paths["cfg"]).read_text(encoding="utf-8"))
+    assert cfg_on_disk["launch"]["sherexCustom"] is False
+    assert win.prefs.get("sherexProfile") == "standard"
+
+    # Ajuste NÃO controlado pelo perfil não troca o perfil.
+    assert win._ensure_custom_profile_for_keys(["texture_detail", "frame_rate", "rtOff"]) is False
+    assert not win._profile_is_custom(), "texture/frame_rate/rtOff não trocam o perfil"
+
+    # Mudar setting controlado (upscaler_mode) troca para Personalizado.
+    cur_mode = str(win.bootstrap.get("settings", {}).get("upscaler_mode", "quality"))
+    other_mode = "balanced" if cur_mode != "balanced" else "quality"
+    win._save_setting_changes({"upscaler_mode": other_mode}, "smoke upscaler_mode", rebuild_form=False)
+    assert win._profile_is_custom(), "mudar upscaler_mode fora do padrão vira Personalizado"
+    assert not win.preset_box.isHidden()
+    win._set_sherex_custom(False, reason="smoke")
+
+    # Aplicar preset troca para Personalizado.
+    win._apply_preset("medio")
+    assert win._profile_is_custom(), "aplicar preset vira Personalizado"
+    win._set_sherex_custom(False, reason="smoke")
+
+    # Mudar resolução rápida troca para Personalizado (se houver outra opção).
+    if win.cmb_quick_res.count() > 1:
+        cur_res_idx = win.cmb_quick_res.currentIndex()
+        win.cmb_quick_res.setCurrentIndex(1 if cur_res_idx == 0 else 0)
+        assert win._profile_is_custom(), "mudar resolução fora do padrão vira Personalizado"
+        win._set_sherex_custom(False, reason="smoke")
+
+    # Ultrawide (launch) via save de launch config troca para Personalizado.
+    if "ultrawide" in win.launch_widgets:
+        _, uw_chk = win.launch_widgets["ultrawide"]
+        prev_smoke = win.smoke_test
+        prev_autosync = win.prefs.get("autoSyncHeroic", True)
+        try:
+            win.prefs["autoSyncHeroic"] = False
+            uw_chk.setChecked(not uw_chk.isChecked())
+            win.smoke_test = False
+            win._save_launch_config()
+        finally:
+            win.smoke_test = prev_smoke
+            win.prefs["autoSyncHeroic"] = prev_autosync
+        assert win._profile_is_custom(), "mudar ultrawide fora do padrão vira Personalizado"
+        win._set_sherex_custom(False, reason="smoke")
+
+    # Migração legada: prefs antigas "custom" sem marcador viram Personalizado
+    # no config; depois de migrado, o config é a fonte única.
+    win.prefs["sherexProfile"] = "custom"
+    win.prefs["sherexProfileMigrated"] = False
+    win._prefs_file_existed = True
+    win._prefs_had_profile_key = True
+    win._migrate_sherex_profile()
+    assert win._profile_is_custom(), "prefs legadas custom devem migrar para Personalizado"
+    assert win.prefs.get("sherexProfileMigrated") is True
+    win._set_sherex_custom(False, reason="smoke")
+    assert not win._profile_is_custom(), "estado final do smoke: Padrão Sherex"
+
     print(
         json.dumps(
             {
                 "smokeTest": "ok",
+                "sherexStandardButton": True,
+                "profileTogglePersisted": True,
+                "profileAutoSwitchOnControlledSetting": True,
+                "profileAutoSwitchOnPreset": True,
+                "profileLegacyMigration": True,
                 "tabs": win.tabs.count(),
                 "settingsWidgets": len(win.setting_widgets),
                 "bindingActions": len(win.binding_action_order),
