@@ -24,6 +24,7 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +75,20 @@ PRESET_LABELS = {
     "cidade": "Cidade · Texturas próximas",
     "cidade30": "Cidade · Meta 30 FPS",
 }
+
+
+def _preset_text_norm(s: str) -> str:
+    decomposed = unicodedata.normalize("NFD", str(s).casefold())
+    return "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
+
+
+# Aceita tier ("medio") ou nome exibido com/sem acento ("Médio", "Medio") do
+# marcador sherex-plan/data/sherex-preset-applied.txt.
+PRESET_MATCH_BY_NORM: dict[str, str] = {}
+for _tier, _label in PRESET_LABELS.items():
+    PRESET_MATCH_BY_NORM.setdefault(_preset_text_norm(_tier), _tier)
+    PRESET_MATCH_BY_NORM.setdefault(_preset_text_norm(_label), _tier)
+
 
 PRESET_HINTS = {
     "maximo": "Placas de topo: RX 6800 XT a 6950 XT, RX 7900, RX 9070 (imagem mais nítida)",
@@ -1763,21 +1778,46 @@ class SherexLauncherWindow(QMainWindow):
         # Graphics Presets (visible in Personalizado mode, like on Windows)
         self.preset_box = QGroupBox("Presets gráficos (settings.ini)")
         preset_lay = QVBoxLayout(self.preset_box)
+        preset_banner = QFrame()
+        preset_banner.setObjectName("BannerFrame")
+        preset_banner_lay = QVBoxLayout(preset_banner)
+        preset_banner_lay.setContentsMargins(10, 8, 10, 8)
+        self.lbl_preset_status = QLabel("Preset ativo: ...")
+        self.lbl_preset_status.setWordWrap(True)
+        self.lbl_preset_fps = QLabel("Limite de FPS: ...")
+        self.lbl_preset_fps.setWordWrap(True)
+        self.lbl_preset_fps.setStyleSheet("color: #d9c8bd;")
+        self.lbl_preset_warn = QLabel("")
+        self.lbl_preset_warn.setWordWrap(True)
+        self.lbl_preset_warn.setStyleSheet("color: #f2b06e; font-weight: bold;")
+        self.lbl_preset_warn.setVisible(False)
+        preset_banner_lay.addWidget(self.lbl_preset_status)
+        preset_banner_lay.addWidget(self.lbl_preset_fps)
+        preset_banner_lay.addWidget(self.lbl_preset_warn)
+        preset_lay.addWidget(preset_banner)
         self.lbl_preset_rec = QLabel("Recomendado para este PC: ...")
         self.lbl_preset_rec.setWordWrap(True)
         preset_lay.addWidget(self.lbl_preset_rec)
         preset_grid = QGridLayout()
         tiers_order = ("maximo", "ultra", "alto", "medio", "baixo", "minimo", "cidade", "cidade30")
         for idx, tier in enumerate(tiers_order):
-            btn = QPushButton(f"{PRESET_LABELS[tier]}\n{PRESET_HINTS.get(tier, '')}".strip())
+            btn = QPushButton(PRESET_LABELS[tier])
             btn.setObjectName("PresetButton")
             btn.setCheckable(True)
-            btn.setMinimumHeight(64)
+            btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            btn.setFixedHeight(46)
             if tier in PRESET_HINTS:
                 btn.setToolTip(PRESET_HINTS[tier])
             btn.clicked.connect(lambda _=False, t=tier: self._apply_preset(t))
             self.preset_buttons[tier] = btn
             preset_grid.addWidget(btn, idx // 4, idx % 4)
+        longest = max(
+            btn.fontMetrics().horizontalAdvance(f"{PRESET_LABELS[tier]} ★")
+            for tier, btn in self.preset_buttons.items()
+        ) + 40
+        for col in range(4):
+            preset_grid.setColumnStretch(col, 1)
+            preset_grid.setColumnMinimumWidth(col, longest)
         preset_lay.addLayout(preset_grid)
         self.lbl_preset_now = QLabel(PROFILE_CUSTOM_NOTE)
         self.lbl_preset_now.setStyleSheet("color: #b7a8a0;")
@@ -3894,21 +3934,99 @@ class SherexLauncherWindow(QMainWindow):
                 return str(tier)
         return None
 
+    def _preset_marker_info(self) -> tuple[str | None, str]:
+        """Base preset anotada pelo sherex-plan em data/sherex-preset-applied.txt.
+        O conteúdo é o nome exibido do preset (ex.: 'Medio'), não o tier."""
+        raw = ""
+        try:
+            marker = self._data_dir() / "sherex-preset-applied.txt"
+            if marker.is_file():
+                raw = marker.read_text(encoding="utf-8", errors="replace").strip()
+        except OSError:
+            raw = ""
+        if not raw:
+            return None, ""
+        return PRESET_MATCH_BY_NORM.get(_preset_text_norm(raw)), raw
+
+    def _preset_diff(self, tier: str) -> list[tuple[str, str, str]]:
+        """(rótulo, valor atual, valor do preset) para cada chave do tier que difere."""
+        cur = self.bootstrap.get("settings", {})
+        defs_by_key = {str(d.get("key")): d for d in self.bootstrap.get("definitions", [])}
+        pairs: dict[str, str] = {}
+        for t, ps in self._get_all_preset_pairs():
+            if str(t) == str(tier):
+                pairs = dict(ps)
+        out: list[tuple[str, str, str]] = []
+        for key, want in pairs.items():
+            got = str(cur.get(key, "default"))
+            if got != str(want):
+                label = str(defs_by_key.get(key, {}).get("label", key))
+                got_label = "padrão" if got == "default" else self._setting_choice_label(got)
+                want_label = "padrão" if str(want) == "default" else self._setting_choice_label(str(want))
+                out.append((label, got_label, want_label))
+        return out
+
     def _refresh_preset_ui(self, explicit_tier: str | None = None) -> None:
         presets = self.bootstrap.get("presets", {})
         rec = str(presets.get("recommended", "medio"))
-        active = self._detect_active_preset() or explicit_tier
-        active_label = PRESET_LABELS.get(active, "Personalizado") if active else "Personalizado"
         rec_label = PRESET_LABELS.get(rec, rec)
-        self.lbl_preset_rec.setText(
-            f"Preset ativo: {active_label} · Recomendado para esta GPU: {rec_label} ★"
-        )
+        active = self._detect_active_preset() or explicit_tier
+
+        if active:
+            rec_note = " — recomendado para esta GPU ★" if str(active) == rec else ""
+            self.lbl_preset_status.setText(
+                f"<b>Preset ativo: {PRESET_LABELS.get(active, active)}</b>{rec_note} · "
+                "configurações atuais idênticas ao preset."
+            )
+        else:
+            base_tier, base_raw = self._preset_marker_info()
+            if base_tier:
+                diff = self._preset_diff(base_tier)
+                base_label = PRESET_LABELS.get(base_tier, base_tier)
+                if diff:
+                    shown = " · ".join(
+                        f"{lbl}: {got} (preset: {want})" for lbl, got, want in diff[:4]
+                    )
+                    more = f" · mais {len(diff) - 4}" if len(diff) > 4 else ""
+                    self.lbl_preset_status.setText(
+                        f"<b>Personalizado</b> · base: último preset aplicado foi {base_label} "
+                        f"(marcador sherex-plan) · {len(diff)} opção(ões) diferente(s): {shown}{more}"
+                    )
+                else:
+                    self.lbl_preset_status.setText(
+                        f"<b>Personalizado</b> · base: último preset aplicado foi {base_label} "
+                        "(marcador sherex-plan; nenhuma chave do preset difere agora)."
+                    )
+            else:
+                detail = f" (marcador desconhecido: '{base_raw}')" if base_raw else ""
+                self.lbl_preset_status.setText(
+                    f"<b>Personalizado</b> · nenhuma correspondência exata com os presets{detail}."
+                )
+
+        frame_rate = str(self.bootstrap.get("settings", {}).get("frame_rate", "default")).strip()
+        if frame_rate in ("", "default"):
+            self.lbl_preset_fps.setText("Limite de FPS: padrão (sem cap explícito no settings.ini).")
+        else:
+            self.lbl_preset_fps.setText(f"Limite de FPS: {frame_rate} (frame_rate no settings.ini).")
+
+        settings_path = str(self.bootstrap.get("settingsPath", ""))
+        read_only = bool(settings_path) and os.path.isfile(settings_path) and not os.access(settings_path, os.W_OK)
+        self.lbl_preset_warn.setVisible(read_only)
+        if read_only:
+            self.lbl_preset_warn.setText(
+                "Aviso: settings.ini está somente leitura — o jogo, o F10 e o launcher podem não "
+                "conseguir salvar alterações (libere com chmod u+w no arquivo)."
+            )
+
+        self.lbl_preset_rec.setText(f"Recomendado para esta GPU: {rec_label} ★")
         self.lbl_preset_now.setText(PROFILE_CUSTOM_NOTE)
         for tier, btn in self.preset_buttons.items():
             label = PRESET_LABELS[tier]
             title = f"{label} ★" if tier == rec else label
             hint = PRESET_HINTS.get(tier, "")
-            btn.setText(f"{title}\n{hint}".strip())
+            btn.setText(title)
+            if hint:
+                btn.setToolTip(hint)
             btn.blockSignals(True)
             btn.setChecked(tier == active)
             btn.blockSignals(False)
